@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+/* Dark mode is toggled by a `dark` class on <html> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+  --color-brand-50: #eef7f7;
+  --color-brand-100: #d5ecec;
+  --color-brand-500: #2a9d9a;
+  --color-brand-600: #1f7f7d;
+  --color-brand-700: #1b6564;
+}
+
+html { color-scheme: light; }
+
+/*
+ * Pure-black dark theme: components use `dark:*-slate-*` utilities, and in dark mode
+ * the slate scale is swapped for true neutral grays, so there is no blue tint anywhere.
+ */
+html.dark {
+  color-scheme: dark;
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f0f0f0;
+  --color-slate-200: #e4e4e4;
+  --color-slate-300: #cfcfcf;
+  --color-slate-400: #a1a1a1;
+  --color-slate-500: #7a7a7a;
+  --color-slate-600: #575757;
+  --color-slate-700: #3a3a3a;
+  --color-slate-800: #232323;
+  --color-slate-900: #111111;
+  --color-slate-950: #000000;
+}
+
+body { @apply bg-slate-50 text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-200; }

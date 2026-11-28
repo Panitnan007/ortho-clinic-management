@@ -1,0 +1,48 @@
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { useAuth } from '@/auth/AuthContext'
+import type { Role } from '@/lib/types'
+import { Layout } from '@/components/Layout'
+import { EmptyState, PageHeader, Spinner } from '@/components/ui'
+import { LoginPage } from '@/pages/LoginPage'
+import { PatientsPage } from '@/pages/patients/PatientsPage'
+import { PatientDetailPage } from '@/pages/patients/PatientDetailPage'
+
+/** Redirects to /login when signed out, and away from pages the role may not open. */
+function RequireAuth({ roles }: { roles?: Role[] }) {
+  const { user, loading, can } = useAuth()
+  const location = useLocation()
+  if (loading) return <Spinner className="min-h-screen items-center" />
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (roles && !can(...roles)) return <EmptyState title="คุณไม่มีสิทธิ์เข้าถึงหน้านี้" />
+  return <Outlet />
+}
+
+function ComingSoon({ title }: { title: string }) {
+  return <PageHeader title={title} subtitle="กำลังพัฒนา" />
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<Layout />}>
+          <Route index element={<ComingSoon title="แดชบอร์ด" />} />
+          <Route path="appointments" element={<ComingSoon title="นัดหมาย" />} />
+          <Route path="patients" element={<PatientsPage />} />
+          <Route path="patients/:id" element={<PatientDetailPage />} />
+          <Route element={<RequireAuth roles={['ADMIN', 'DENTIST']} />}>
+            <Route path="treatments" element={<ComingSoon title="แผนการรักษา" />} />
+          </Route>
+          <Route element={<RequireAuth roles={['ADMIN', 'STAFF']} />}>
+            <Route path="billing" element={<ComingSoon title="การเงิน" />} />
+          </Route>
+          <Route element={<RequireAuth roles={['ADMIN']} />}>
+            <Route path="users" element={<ComingSoon title="ผู้ใช้งาน" />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Route>
+    </Routes>
+  )
+}

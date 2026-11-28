@@ -1,0 +1,301 @@
+// Orthodontic Clinic Management System — database schema
+// Money is stored as Decimal(12,2); all arithmetic is done in integer satang in the service layer.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum Role {
+  ADMIN
+  DENTIST
+  STAFF
+}
+
+enum AppointmentStatus {
+  PENDING   // รอยืนยัน
+  CONFIRMED // ยืนยันแล้ว
+  ARRIVED   // มาตามนัด
+  NO_SHOW   // ไม่มาตามนัด
+  CANCELLED // ยกเลิก
+}
+
+enum PlanType {
+  METAL    // จัดฟันแบบโลหะ
+  CLEAR    // จัดฟันแบบใส
+  RETAINER // รีเทนเนอร์
+}
+
+enum PlanStatus {
+  IN_TREATMENT // กำลังรักษา
+  RETAINER     // ใส่รีเทนเนอร์
+  COMPLETED    // เสร็จสิ้น
+  CANCELLED    // ยกเลิก
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  CARD
+}
+
+// ───────────────────────────── Users ─────────────────────────────
+
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  role         Role
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  appointments        Appointment[]   @relation("DentistAppointments")
+  createdAppointments Appointment[]   @relation("CreatedAppointments")
+  plans               TreatmentPlan[]
+  visits              Visit[]
+  paymentsReceived    Payment[]
+  chargesCreated      Charge[]
+
+  @@map("users")
+}
+
+// ──────────────────────────── Patients ───────────────────────────
+
+model Patient {
+  id            Int       @id @default(autoincrement())
+  hn            String    @unique // e.g. HN000001, generated from counters
+  firstName     String    @map("first_name")
+  lastName      String    @map("last_name")
+  nickname      String?
+  birthDate     DateTime  @map("birth_date") @db.Date
+  gender        String?
+  phone         String
+  email         String?
+  address       String?
+  drugAllergies String?   @map("drug_allergies")
+  medicalNotes  String?   @map("medical_notes")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  appointments Appointment[]
+  plans        TreatmentPlan[]
+  visits       Visit[]
+  charges      Charge[]
+  payments     Payment[]
+
+  @@index([phone])
+  @@index([firstName, lastName])
+  @@map("patients")
+}
+
+// ────────────────────────── Appointments ─────────────────────────
+// Overlap protection: a PostgreSQL EXCLUDE constraint (see migration) rejects
+// two active appointments of the same dentist whose [start_at, end_at) ranges intersect.
+
+model Appointment {
+  id           Int               @id @default(autoincrement())
+  patientId    Int               @map("patient_id")
+  dentistId    Int               @map("dentist_id")
+  startAt      DateTime          @map("start_at") @db.Timestamptz(3)
+  endAt        DateTime          @map("end_at") @db.Timestamptz(3)
+  status       AppointmentStatus @default(PENDING)
+  reason       String?
+  note         String?
+  cancelReason String?           @map("cancel_reason")
+  createdById  Int?              @map("created_by_id")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  patient       Patient        @relation(fields: [patientId], references: [id])
+  dentist       User           @relation("DentistAppointments", fields: [dentistId], references: [id])
+  createdBy     User?          @relation("CreatedAppointments", fields: [createdById], references: [id])
+  visit         Visit?         @relation("VisitAppointment")
+  scheduledFrom Visit?         @relation("VisitNextAppointment")
+  notifications Notification[]
+
+  @@index([dentistId, startAt])
+  @@index([patientId, startAt])
+  @@index([startAt])
+  @@map("appointments")
+}
+
+// ─────────────────────── Treatment plans ────────────────────────
+
+model TreatmentPlan {
+  id               Int        @id @default(autoincrement())
+  patientId        Int        @map("patient_id")
+  dentistId        Int        @map("dentist_id")
+  type             PlanType
+  title            String?
+  totalPrice       Decimal    @map("total_price") @db.Decimal(12, 2)
+  downPayment      Decimal    @map("down_payment") @db.Decimal(12, 2)
+  installmentCount Int        @map("installment_count")
+  startDate        DateTime   @map("start_date") @db.Date
+  estimatedMonths  Int        @map("estimated_months")
+  status           PlanStatus @default(IN_TREATMENT)
+  note             String?
+  createdAt        DateTime   @default(now()) @map("created_at")
+  updatedAt        DateTime   @updatedAt @map("updated_at")
+
+  patient      Patient       @relation(fields: [patientId], references: [id])
+  dentist      User          @relation(fields: [dentistId], references: [id])
+  installments Installment[]
+  visits       Visit[]
+  charges      Charge[]
+
+  @@index([patientId])
+  @@index([status])
+  @@map("treatment_plans")
+}
+
+// seq 0 = down payment, seq 1..N = monthly installments
+model Installment {
+  id         Int      @id @default(autoincrement())
+  planId     Int      @map("plan_id")
+  seq        Int
+  dueDate    DateTime @map("due_date") @db.Date
+  amount     Decimal  @db.Decimal(12, 2)
+  paidAmount Decimal  @default(0) @map("paid_amount") @db.Decimal(12, 2)
+
+  plan        TreatmentPlan       @relation(fields: [planId], references: [id], onDelete: Cascade)
+  allocations PaymentAllocation[]
+
+  @@unique([planId, seq])
+  @@index([dueDate])
+  @@map("installments")
+}
+
+// ──────────────────────────── Visits ─────────────────────────────
+
+model Visit {
+  id                Int      @id @default(autoincrement())
+  patientId         Int      @map("patient_id")
+  planId            Int?     @map("plan_id")
+  dentistId         Int      @map("dentist_id")
+  appointmentId     Int?     @unique @map("appointment_id")
+  nextAppointmentId Int?     @unique @map("next_appointment_id")
+  visitDate         DateTime @map("visit_date") @db.Timestamptz(3)
+  procedures        String
+  notes             String?
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  patient         Patient        @relation(fields: [patientId], references: [id])
+  plan            TreatmentPlan? @relation(fields: [planId], references: [id])
+  dentist         User           @relation(fields: [dentistId], references: [id])
+  appointment     Appointment?   @relation("VisitAppointment", fields: [appointmentId], references: [id])
+  nextAppointment Appointment?   @relation("VisitNextAppointment", fields: [nextAppointmentId], references: [id])
+  attachments     Attachment[]
+
+  @@index([patientId, visitDate])
+  @@map("visits")
+}
+
+model Attachment {
+  id         Int      @id @default(autoincrement())
+  visitId    Int      @map("visit_id")
+  fileName   String   @map("file_name")
+  storedName String   @map("stored_name")
+  mimeType   String   @map("mime_type")
+  size       Int
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@map("attachments")
+}
+
+// ─────────────────────────── Billing ─────────────────────────────
+
+// Extra charges outside the plan (e.g. extraction, scaling)
+model Charge {
+  id          Int      @id @default(autoincrement())
+  patientId   Int      @map("patient_id")
+  planId      Int?     @map("plan_id")
+  description String
+  amount      Decimal  @db.Decimal(12, 2)
+  paidAmount  Decimal  @default(0) @map("paid_amount") @db.Decimal(12, 2)
+  chargeDate  DateTime @map("charge_date") @db.Date
+  createdById Int?     @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  patient     Patient             @relation(fields: [patientId], references: [id])
+  plan        TreatmentPlan?      @relation(fields: [planId], references: [id])
+  createdBy   User?               @relation(fields: [createdById], references: [id])
+  allocations PaymentAllocation[]
+
+  @@index([patientId])
+  @@map("charges")
+}
+
+model Payment {
+  id           Int           @id @default(autoincrement())
+  receiptNo    String        @unique @map("receipt_no") // e.g. RC2611-00001
+  patientId    Int           @map("patient_id")
+  amount       Decimal       @db.Decimal(12, 2)
+  method       PaymentMethod
+  paidAt       DateTime      @default(now()) @map("paid_at") @db.Timestamptz(3)
+  note         String?
+  receivedById Int?          @map("received_by_id")
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  patient     Patient             @relation(fields: [patientId], references: [id])
+  receivedBy  User?               @relation(fields: [receivedById], references: [id])
+  allocations PaymentAllocation[]
+
+  @@index([patientId])
+  @@index([paidAt])
+  @@map("payments")
+}
+
+// How each payment was split across installments / charges (audit trail)
+model PaymentAllocation {
+  id            Int     @id @default(autoincrement())
+  paymentId     Int     @map("payment_id")
+  installmentId Int?    @map("installment_id")
+  chargeId      Int?    @map("charge_id")
+  amount        Decimal @db.Decimal(12, 2)
+
+  payment     Payment      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  installment Installment? @relation(fields: [installmentId], references: [id])
+  charge      Charge?      @relation(fields: [chargeId], references: [id])
+
+  @@index([paymentId])
+  @@map("payment_allocations")
+}
+
+// ──────────────────────── Notifications ──────────────────────────
+// Simulated reminders (logged instead of sent to LINE / Email)
+
+model Notification {
+  id            Int      @id @default(autoincrement())
+  appointmentId Int      @map("appointment_id")
+  channel       String // LINE | EMAIL | SMS
+  recipient     String
+  message       String
+  sentAt        DateTime @default(now()) @map("sent_at") @db.Timestamptz(3)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@unique([appointmentId, channel])
+  @@map("notifications")
+}
+
+// Running numbers for HN and receipt numbers (atomic increment)
+model Counter {
+  key   String @id
+  value Int    @default(0)
+
+  @@map("counters")
+}
