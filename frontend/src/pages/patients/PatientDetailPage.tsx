@@ -1,12 +1,12 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, Pencil } from 'lucide-react'
+import { ArrowLeft, Pencil, Phone, ShieldAlert } from 'lucide-react'
 import { api } from '@/lib/api'
 import { age, fmtDate, fmtPhone } from '@/lib/format'
 import type { Patient } from '@/lib/types'
 import { useAuth } from '@/auth/AuthContext'
-import { Alert, Button, Card, EmptyState, PageHeader, Spinner, cx } from '@/components/ui'
+import { Avatar, Button, Card, CardHeader, EmptyState, Spinner, cx } from '@/components/ui'
 import { PatientFormModal } from './PatientFormModal'
 
 const TABS = [
@@ -31,53 +31,76 @@ export function PatientDetailPage() {
   })
 
   if (isLoading) return <Spinner />
-  if (isError || !patient) return <EmptyState title="ไม่พบข้อมูลคนไข้" action={<Link to="/patients" className="text-brand-600">กลับไปหน้ารายชื่อ</Link>} />
+  if (isError || !patient)
+    return (
+      <EmptyState
+        title="ไม่พบข้อมูลคนไข้"
+        action={
+          <Link to="/patients" className="text-brand-600 hover:underline">
+            กลับไปหน้ารายชื่อคนไข้
+          </Link>
+        }
+      />
+    )
 
   return (
     <>
-      <Link to="/patients" className="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600">
+      <Link to="/patients" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600">
         <ArrowLeft className="size-4" /> รายชื่อคนไข้
       </Link>
-      <PageHeader
-        title={`${patient.firstName} ${patient.lastName}${patient.nickname ? ` (${patient.nickname})` : ''}`}
-        subtitle={<span className="font-mono">{patient.hn}</span>}
-        actions={
-          can('ADMIN', 'STAFF') && (
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              <Pencil className="size-4" /> แก้ไขข้อมูล
-            </Button>
-          )
-        }
-      />
 
+      {/* Identity header */}
+      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <Avatar first={patient.firstName} last={patient.lastName} size="lg" />
+        {/* min-w-[60%] keeps the name on one line on phones; the edit button wraps to its own row */}
+        <div className="min-w-[60%] flex-1">
+          <h1 className="text-[1.6rem] leading-tight font-semibold text-slate-900 dark:text-white">
+            {patient.firstName} {patient.lastName}
+            {patient.nickname && <span className="ml-2 text-lg font-normal text-slate-500">({patient.nickname})</span>}
+          </h1>
+          <div className="num mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600 dark:text-slate-400">
+            <span className="font-mono text-sm">{patient.hn}</span>
+            <span>อายุ {age(patient.birthDate)} ปี</span>
+            <a href={`tel:${patient.phone}`} className="inline-flex items-center gap-1 hover:text-brand-600">
+              <Phone className="size-3.5" />
+              {fmtPhone(patient.phone)}
+            </a>
+          </div>
+        </div>
+        {can('ADMIN', 'STAFF') && (
+          <Button variant="secondary" className="w-full sm:w-auto" onClick={() => setEditing(true)}>
+            <Pencil className="size-4" /> แก้ไขข้อมูล
+          </Button>
+        )}
+      </div>
+
+      {/* Allergy warning: the one thing a dentist must never miss */}
       {patient.drugAllergies && (
-        <div className="mb-4">
-          <Alert>
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <AlertTriangle className="size-4" /> แพ้ยา:
-            </span>{' '}
-            {patient.drugAllergies}
-          </Alert>
+        <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border-l-4 border-rose-600 bg-rose-50 px-4 py-3 dark:bg-rose-950/50">
+          <ShieldAlert className="mt-0.5 size-5 shrink-0 text-rose-600 dark:text-rose-400" />
+          <div>
+            <p className="font-semibold text-rose-800 dark:text-rose-300">แพ้ยา</p>
+            <p className="text-rose-800 dark:text-rose-200">{patient.drugAllergies}</p>
+          </div>
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="p-5 lg:col-span-1">
-          <h2 className="mb-3 font-semibold">ข้อมูลพื้นฐาน</h2>
-          <dl className="space-y-2.5 text-sm">
-            <Row label="วันเกิด" value={`${fmtDate(patient.birthDate)} (${age(patient.birthDate)} ปี)`} />
+      <div className="grid gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <Card className="self-start">
+          <CardHeader title="ข้อมูลพื้นฐาน" />
+          <dl className="divide-y divide-slate-100 text-[0.95rem] dark:divide-slate-800">
+            <Row label="วันเกิด" value={fmtDate(patient.birthDate)} />
             <Row label="เพศ" value={patient.gender ? genderLabel[patient.gender] : '-'} />
-            <Row label="เบอร์โทร" value={<a href={`tel:${patient.phone}`} className="text-brand-600">{fmtPhone(patient.phone)}</a>} />
             <Row label="อีเมล" value={patient.email ?? '-'} />
             <Row label="ที่อยู่" value={patient.address ?? '-'} />
-            <Row label="แพ้ยา" value={patient.drugAllergies ?? 'ไม่มี'} />
-            <Row label="หมายเหตุทางการแพทย์" value={patient.medicalNotes ?? '-'} />
-            <Row label="ลงทะเบียนเมื่อ" value={fmtDate(patient.createdAt)} />
+            <Row label="แพ้ยา" value={patient.drugAllergies ?? 'ไม่มีประวัติ'} />
+            <Row label="โรคประจำตัว" value={patient.medicalNotes ?? '-'} />
+            <Row label="ลงทะเบียน" value={fmtDate(patient.createdAt)} />
           </dl>
         </Card>
 
-        <Card className="lg:col-span-2">
-          <div role="tablist" className="flex border-b border-slate-200 px-2 dark:border-slate-800">
+        <Card>
+          <div role="tablist" className="flex gap-1 border-b border-slate-200 px-2 dark:border-slate-800">
             {TABS.map((t) => (
               <button
                 key={t.key}
@@ -85,17 +108,19 @@ export function PatientDetailPage() {
                 aria-selected={tab === t.key}
                 onClick={() => setTab(t.key)}
                 className={cx(
-                  '-mb-px border-b-2 px-4 py-3 text-sm font-medium transition-colors',
-                  tab === t.key ? 'border-brand-600 text-brand-700 dark:text-brand-100' : 'border-transparent text-slate-500 hover:text-slate-700',
+                  '-mb-px border-b-2 px-4 py-3 font-medium transition-colors duration-200',
+                  tab === t.key
+                    ? 'border-brand-600 text-brand-700 dark:border-brand-400 dark:text-white'
+                    : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300',
                 )}
               >
                 {t.label}
               </button>
             ))}
           </div>
-          <div className="p-4">
-            {/* Filled in on day 2: appointments, treatment plans + visits, billing summary */}
-            <EmptyState title="ยังไม่มีข้อมูล" />
+          {/* Filled in on day 2: appointments, treatment plans + visits, billing summary */}
+          <div key={tab} className="animate-fade-in">
+            <EmptyState title="ยังไม่มีข้อมูล" hint="ส่วนนี้จะแสดงประวัติเมื่อมีการนัดหมาย การรักษา หรือการชำระเงิน" />
           </div>
         </Card>
       </div>
@@ -105,11 +130,11 @@ export function PatientDetailPage() {
   )
 }
 
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
+function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="grid grid-cols-[8rem_1fr] gap-2">
+    <div className="grid grid-cols-[6.5rem_1fr] gap-2 px-4 py-2.5">
       <dt className="text-slate-500">{label}</dt>
-      <dd className="break-words">{value}</dd>
+      <dd className="break-words text-slate-900 dark:text-slate-100">{value}</dd>
     </div>
   )
 }

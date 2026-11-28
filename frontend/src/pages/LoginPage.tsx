@@ -2,12 +2,12 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { errorMessage } from '@/lib/api'
-import { Alert, Button, Field, Input } from '@/components/ui'
+import { Alert, Button, Field, Input, Logo } from '@/components/ui'
 
 const DEMO_ACCOUNTS = [
-  { username: 'admin', label: 'Admin' },
-  { username: 'dentist1', label: 'Dentist' },
-  { username: 'staff', label: 'Staff' },
+  { username: 'admin', role: 'ผู้ดูแลระบบ', note: 'เห็นทุกเมนู' },
+  { username: 'dentist1', role: 'ทันตแพทย์', note: 'บันทึกการรักษา' },
+  { username: 'staff', role: 'เจ้าหน้าที่', note: 'นัดหมาย / รับชำระเงิน' },
 ]
 
 export function LoginPage() {
@@ -36,44 +36,74 @@ export function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-screen place-items-center bg-gradient-to-br from-brand-50 to-slate-100 p-4 dark:from-slate-950 dark:to-slate-900">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 grid size-12 place-items-center rounded-xl bg-brand-600 text-2xl font-bold text-white">O</div>
-          <h1 className="text-xl font-semibold text-slate-900 dark:text-white">OrthoCare</h1>
-          <p className="text-sm text-slate-500">ระบบบริหารงานคลินิกจัดฟัน</p>
+    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      {/* Brand panel (desktop) */}
+      <aside className="hidden flex-col justify-between bg-brand-800 p-12 text-brand-50 lg:flex dark:bg-slate-900 dark:text-slate-300">
+        <div className="flex items-center gap-3">
+          <Logo className="size-8 text-white" />
+          <span className="text-xl font-semibold text-white">OrthoCare</span>
         </div>
-        <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          {error && <Alert>{error}</Alert>}
-          <Field label="ชื่อผู้ใช้">
-            <Input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus required />
-          </Field>
-          <Field label="รหัสผ่าน">
-            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
-          </Field>
-          <Button type="submit" className="w-full" loading={submitting}>
-            เข้าสู่ระบบ
-          </Button>
-        </form>
-        <div className="mt-4 rounded-xl border border-dashed border-slate-300 p-3 text-xs text-slate-500 dark:border-slate-700">
-          <p className="mb-2 font-medium">บัญชีทดสอบ (รหัสผ่าน: password123)</p>
-          <div className="flex gap-2">
-            {DEMO_ACCOUNTS.map((a) => (
-              <button
-                key={a.username}
-                type="button"
-                className="flex-1 rounded-md border border-slate-200 px-2 py-1 hover:bg-white dark:border-slate-700 dark:hover:bg-slate-800"
-                onClick={() => {
-                  setUsername(a.username)
-                  setPassword('password123')
-                }}
-              >
-                {a.label}
-              </button>
-            ))}
+        <div className="max-w-md">
+          <p className="text-[2rem] leading-snug font-semibold text-white">ดูแลคนไข้จัดฟันตลอดการรักษา ตั้งแต่วันแรกจนถึงรีเทนเนอร์</p>
+          <ul className="mt-6 space-y-2 text-brand-100 dark:text-slate-400">
+            <li>· ตารางนัดหมายทันตแพทย์ ไม่มีนัดซ้อน</li>
+            <li>· บันทึกการรักษาทุกครั้งที่มาพบ</li>
+            <li>· ติดตามงวดผ่อนและยอดค้างชำระ</li>
+          </ul>
+        </div>
+        <p className="text-sm text-brand-200 dark:text-slate-500">ระบบบริหารงานคลินิกทันตกรรมจัดฟัน</p>
+      </aside>
+
+      {/* Form */}
+      <main className="flex items-center justify-center bg-white px-5 py-10 dark:bg-slate-950">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
+            <span className="grid size-10 place-items-center rounded-md bg-brand-600 text-white">
+              <Logo className="size-6" />
+            </span>
+            <span className="text-xl font-semibold">OrthoCare</span>
+          </div>
+
+          <h1 className="text-[1.6rem] font-semibold text-slate-900 dark:text-white">เข้าสู่ระบบ</h1>
+          <p className="mt-1 text-slate-500">สำหรับเจ้าหน้าที่และทันตแพทย์ของคลินิก</p>
+
+          <form onSubmit={onSubmit} className="mt-7 space-y-4">
+            {error && <Alert>{error}</Alert>}
+            <Field label="ชื่อผู้ใช้">
+              <Input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus required />
+            </Field>
+            <Field label="รหัสผ่าน">
+              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+            </Field>
+            <Button type="submit" className="h-11 w-full text-base" loading={submitting}>
+              เข้าสู่ระบบ
+            </Button>
+          </form>
+
+          <div className="mt-10">
+            <p className="mb-2 text-sm font-medium text-slate-500">บัญชีทดสอบ · รหัสผ่าน <code className="font-mono text-slate-700 dark:text-slate-300">password123</code></p>
+            <div className="divide-y divide-slate-200 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+              {DEMO_ACCOUNTS.map((a) => (
+                <button
+                  key={a.username}
+                  type="button"
+                  className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-900"
+                  onClick={() => {
+                    setUsername(a.username)
+                    setPassword('password123')
+                  }}
+                >
+                  <span>
+                    <span className="font-medium text-slate-900 dark:text-slate-100">{a.role}</span>
+                    <span className="ml-2 text-sm text-slate-500">{a.note}</span>
+                  </span>
+                  <code className="font-mono text-sm text-slate-500">{a.username}</code>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   )
 }

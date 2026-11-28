@@ -18,7 +18,7 @@ function RequireAuth({ roles }: { roles?: Role[] }) {
 }
 
 function ComingSoon({ title }: { title: string }) {
-  return <PageHeader title={title} subtitle="กำลังพัฒนา" />
+  return <PageHeader title={title} meta="กำลังพัฒนา" />
 }
 
 export default function App() {
