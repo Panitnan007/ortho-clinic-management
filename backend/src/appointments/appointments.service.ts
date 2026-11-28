@@ -76,23 +76,29 @@ export class AppointmentsService {
     return { dentist, patient: patient.filter((p) => p.dentistId !== q.dentistId) };
   }
 
-  async create(dto: CreateAppointmentDto, user: AuthUser) {
+  create(dto: CreateAppointmentDto, user: AuthUser) {
+    return this.prisma.$transaction((tx) => this.createWithin(tx, dto, user));
+  }
+
+  /**
+   * Same rules as create(), inside a caller's transaction — used when a visit books the next appointment,
+   * so a clash rolls back the visit too instead of leaving it saved without its follow-up.
+   */
+  async createWithin(tx: Tx, dto: CreateAppointmentDto, user: AuthUser) {
     const range = this.parseRange(dto.startAt, dto.endAt);
-    return this.prisma.$transaction(async (tx) => {
-      await this.assertPatientExists(tx, dto.patientId);
-      await this.assertDentist(tx, dto.dentistId);
-      await this.assertNoConflicts(tx, dto.dentistId, dto.patientId, range);
-      return tx.appointment.create({
-        data: {
-          patientId: dto.patientId,
-          dentistId: dto.dentistId,
-          ...range,
-          reason: dto.reason,
-          note: dto.note,
-          createdById: user.id,
-        },
-        include: appointmentInclude,
-      });
+    await this.assertPatientExists(tx, dto.patientId);
+    await this.assertDentist(tx, dto.dentistId);
+    await this.assertNoConflicts(tx, dto.dentistId, dto.patientId, range);
+    return tx.appointment.create({
+      data: {
+        patientId: dto.patientId,
+        dentistId: dto.dentistId,
+        ...range,
+        reason: dto.reason,
+        note: dto.note,
+        createdById: user.id,
+      },
+      include: appointmentInclude,
     });
   }
 
