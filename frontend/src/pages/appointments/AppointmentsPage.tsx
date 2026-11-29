@@ -1,25 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import FullCalendar from '@fullcalendar/react'
-import timeGridPlugin from '@fullcalendar/timegrid'
-import interactionPlugin from '@fullcalendar/interaction'
-import thLocale from '@fullcalendar/core/locales/th'
-import type { EventContentArg, EventDropArg } from '@fullcalendar/core'
-import type { EventResizeDoneArg } from '@fullcalendar/interaction'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { api, errorMessage } from '@/lib/api'
+import { api } from '@/lib/api'
 import { appointmentStatusLabel, dayjs } from '@/lib/format'
 import type { Appointment, AppointmentStatus } from '@/lib/types'
 import { useAuth } from '@/auth/AuthContext'
 import { Button, Card, PageHeader, Status, cx } from '@/components/ui'
 import { Select } from '@/components/Select'
-import { toast } from '@/components/toast'
 import { AppointmentFormModal, type AppointmentDraft } from './AppointmentFormModal'
 import { AppointmentDetailModal } from './AppointmentDetailModal'
 import { DayAgenda, WeekStrip, startOfWeek } from './DayAgenda'
 import { MonthPicker } from './MonthPicker'
+import { WeekBoard } from './WeekBoard'
 import { VisitFormModal } from '../visits/VisitFormModal'
-import { CLINIC_HOURS, statusEventClass, statusTone, useDentists } from './shared'
+import { statusTone, useDentists } from './shared'
 
 type View = 'day' | 'week'
 const LEGEND: AppointmentStatus[] = ['PENDING', 'CONFIRMED', 'ARRIVED', 'NO_SHOW']
@@ -37,9 +31,7 @@ function useIsPhone() {
 }
 
 export function AppointmentsPage() {
-  const { user, can } = useAuth()
-  const qc = useQueryClient()
-  const calRef = useRef<FullCalendar>(null)
+  const { user } = useAuth()
   const { data: dentists = [] } = useDentists()
   const phone = useIsPhone()
 
@@ -83,38 +75,6 @@ export function AppointmentsPage() {
   }, [appointments])
   const dayItems = useMemo(() => visible.filter((a) => dayjs(a.startAt).isSame(day, 'day')), [visible, day])
   const selected = appointments.find((a) => a.id === selectedId) ?? null
-  const manage = can('ADMIN', 'STAFF')
-
-  // Keep the week grid on the selected week
-  useEffect(() => {
-    calRef.current?.getApi().gotoDate(day.toDate())
-  }, [day, effectiveView])
-
-  const events = useMemo(
-    () =>
-      visible.map((a) => ({
-        id: String(a.id),
-        start: a.startAt,
-        end: a.endAt,
-        // Only upcoming appointments can be dragged to a new time
-        editable: manage && (a.status === 'PENDING' || a.status === 'CONFIRMED'),
-        extendedProps: { appointment: a },
-      })),
-    [visible, manage],
-  )
-
-  /** Drag or resize on the grid = reschedule. The server re-checks overlaps; on error the event snaps back. */
-  async function onMove(info: EventDropArg | EventResizeDoneArg) {
-    const a = info.event.extendedProps.appointment as Appointment
-    try {
-      await api.patch(`/appointments/${a.id}/reschedule`, { startAt: info.event.start!.toISOString(), endAt: info.event.end!.toISOString() })
-      toast.success(`เลื่อนนัดคุณ${a.patient.firstName} เป็น ${dayjs(info.event.start!).format('D MMM HH:mm')} น. (รอยืนยัน)`)
-      qc.invalidateQueries({ queryKey: ['appointments'] })
-    } catch (e) {
-      info.revert()
-      toast.error(errorMessage(e))
-    }
-  }
 
   const sameMonth = weekStart.month() === weekEnd.subtract(1, 'day').month()
   const monthLabel = sameMonth
@@ -172,7 +132,7 @@ export function AppointmentsPage() {
                       view === v ? 'bg-brand-600 text-white dark:bg-brand-500' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
                     )}
                   >
-                    {v === 'day' ? 'รายวัน' : 'ตารางสัปดาห์'}
+                    {v === 'day' ? 'รายวัน' : 'ทั้งสัปดาห์'}
                   </button>
                 ))}
               </div>
@@ -207,54 +167,23 @@ export function AppointmentsPage() {
                 <Status key={s} tone={statusTone[s]}>{appointmentStatusLabel[s]}</Status>
               ))}
             </div>
-            <div className="ortho-calendar">
-              <FullCalendar
-                ref={calRef}
-                plugins={[timeGridPlugin, interactionPlugin]}
-                initialView="timeGridWeek"
-                initialDate={day.toDate()}
-                firstDay={1}
-                locale={thLocale}
-                headerToolbar={false}
-                allDaySlot={false}
-                slotMinTime={CLINIC_HOURS.start}
-                slotMaxTime={CLINIC_HOURS.end}
-                slotDuration="00:15:00"
-                slotLabelInterval="01:00"
-                slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
-                dayHeaderContent={(arg) => (
-                  <button
-                    onClick={() => {
-                      setDay(dayjs(arg.date).startOf('day'))
-                      setView('day')
-                    }}
-                    className={cx('num rounded px-1.5 hover:bg-slate-100 dark:hover:bg-slate-800', arg.isToday && 'font-semibold text-brand-700 dark:text-brand-300')}
-                    title="ดูรายวัน"
-                  >
-                    {dayjs(arg.date).format('ddd D')}
-                  </button>
-                )}
-                businessHours={{ daysOfWeek: [1, 2, 3, 4, 5, 6], startTime: '09:00', endTime: '19:00' }}
-                nowIndicator
-                height="auto"
-                expandRows
-                stickyHeaderDates
-                events={events}
-                selectable
-                selectMirror
-                selectAllow={(sel) => sel.start >= new Date()}
-                select={(sel) => {
-                  setDraft({ start: sel.start, end: sel.end, dentistId: dentistId || undefined })
-                  sel.view.calendar.unselect()
-                }}
-                eventClick={(info) => setSelectedId(Number(info.event.id))}
-                eventDrop={onMove}
-                eventResize={onMove}
-                eventAllow={(span) => span.start >= new Date()}
-                eventContent={(arg) => <EventChip arg={arg} showDentist={!dentistId} />}
-                eventClassNames="ortho-event"
-              />
-            </div>
+            <WeekBoard
+              weekStart={weekStart}
+              selected={day}
+              appointments={visible}
+              showDentist={!dentistId}
+              onOpen={(a) => setSelectedId(a.id)}
+              onPickDay={(d) => {
+                setDay(d)
+                setView('day')
+              }}
+              onAdd={(d) => {
+                // today: next free half hour; other days: opening time
+                const now = dayjs()
+                const start = d.isSame(now, 'day') ? now.add(30 - (now.minute() % 30), 'minute').second(0).millisecond(0) : d.hour(10).minute(0)
+                setDraft({ start: start.toDate(), end: start.add(30, 'minute').toDate(), dentistId: dentistId || undefined })
+              }}
+            />
           </>
         )}
       </Card>
@@ -276,24 +205,5 @@ export function AppointmentsPage() {
       />
       <VisitFormModal open={!!visitFor} onClose={() => setVisitFor(null)} patient={visitFor?.patient ?? null} appointment={visitFor} />
     </>
-  )
-}
-
-function EventChip({ arg, showDentist }: { arg: EventContentArg; showDentist: boolean }) {
-  const a = arg.event.extendedProps.appointment as Appointment
-  const minutes = dayjs(a.endAt).diff(a.startAt, 'minute')
-  const short = minutes <= 20 // one line: time + name
-  const roomy = minutes >= 45 // enough height for dentist and reason
-  return (
-    <div className={cx('h-full overflow-hidden rounded-[5px] border-l-[3px] px-1.5 py-0.5 text-[0.8rem] leading-snug transition-[filter] hover:brightness-95', statusEventClass[a.status])}>
-      <div className={cx('flex gap-1.5', short ? 'items-center' : 'flex-col gap-0')}>
-        <span className="num font-semibold">{arg.timeText}</span>
-        <span className="truncate font-medium">
-          {a.patient.firstName} {a.patient.nickname && `(${a.patient.nickname})`}
-        </span>
-      </div>
-      {roomy && showDentist && <div className="truncate opacity-75">{a.dentist.fullName}</div>}
-      {roomy && a.reason && <div className="truncate opacity-75">{a.reason}</div>}
-    </div>
   )
 }
