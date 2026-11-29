@@ -16,7 +16,7 @@ export class ScheduleInputDto {
   /** จำนวนงวดผ่อน (0 = จ่ายเต็มจำนวน) @example 24 */
   @Type(() => Number) @IsInt() @Min(0) @Max(MAX_INSTALLMENTS) installmentCount: number;
   /** วันเริ่มรักษา = วันชำระเงินดาวน์ @example 2026-12-01 */
-  @Matches(DATE_ONLY, { message: 'startDate ต้องอยู่ในรูปแบบ YYYY-MM-DD' }) startDate: string;
+  @Matches(DATE_ONLY, { message: 'วันเริ่มรักษาต้องอยู่ในรูปแบบ YYYY-MM-DD' }) startDate: string;
 }
 
 export class CreatePlanDto extends ScheduleInputDto {
