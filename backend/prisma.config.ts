@@ -8,6 +8,8 @@ export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
+    // run by `prisma migrate reset` / `npm run db:reset` (package.json "prisma.seed" is ignored once this file exists)
+    seed: "tsx prisma/seed.ts",
   },
   engine: "classic",
   datasource: {

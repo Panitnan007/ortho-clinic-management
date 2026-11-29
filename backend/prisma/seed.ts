@@ -31,6 +31,11 @@ const PATIENTS = [
   { firstName: 'พิมพ์ชนก', lastName: 'วงศ์ไทย', nickname: 'พิมพ์', birthDate: '1999-11-20', gender: 'F', phone: '0865554433', email: 'pim@example.com' },
   { firstName: 'ณัฐวุฒิ', lastName: 'แก้วมณี', birthDate: '2012-01-08', gender: 'M', phone: '0927778899', drugAllergies: 'Aspirin, Ibuprofen' },
   { firstName: 'กมลชนก', lastName: 'บุญมา', nickname: 'แพรว', birthDate: '2005-05-30', gender: 'F', phone: '0634445566' },
+  { firstName: 'ปวีณา', lastName: 'ทองดี', nickname: 'มิ้นท์', birthDate: '2003-09-12', gender: 'F', phone: '0956667788', email: 'mint.pv@example.com', address: '88/12 ซอยลาดพร้าว 71 แขวงลาดพร้าว เขตลาดพร้าว กรุงเทพฯ 10230' },
+  { firstName: 'ภูมิ', lastName: 'ใจกล้า', birthDate: '2011-12-01', gender: 'M', phone: '0819990011', drugAllergies: 'Sulfa (ซัลฟา)', medicalNotes: 'ผู้ปกครอง: คุณวิไล ใจกล้า 081-999-0012' },
+  { firstName: 'อรอุมา', lastName: 'แสงทอง', nickname: 'ออม', birthDate: '1995-04-18', gender: 'F', phone: '0842223344', medicalNotes: 'หอบหืด พกยาพ่นติดตัว' },
+  { firstName: 'กิตติพัฒน์', lastName: 'เรืองศรี', nickname: 'กิต', birthDate: '2009-08-25', gender: 'M', phone: '0873334455' },
+  { firstName: 'ชนิดา', lastName: 'พรหมมา', nickname: 'ดา', birthDate: '2000-02-14', gender: 'F', phone: '0618889900' },
 ];
 
 /** HN is generated the same way the API does it, so seeded and new patients share one sequence. */
@@ -232,6 +237,34 @@ const PLANS: PlanSeed[] = [
     monthsAgo: 14, estimatedMonths: 3, status: 'COMPLETED', paidItems: 1, method: 'CASH', time: '12:30', visitMonths: 3,
     procedures: (m) => (m === 0 ? 'พิมพ์ปาก' : m === 1 ? 'ใส่รีเทนเนอร์' : 'ตรวจความคืบหน้า'),
   },
+  {
+    // Badly behind: only the down payment paid, three installments and an X-ray overdue
+    patient: 5, dentist: 'dentist2', type: 'CLEAR', title: 'จัดฟันใสบน-ล่าง', total: 95000, down: 15000, count: 20,
+    monthsAgo: 4, estimatedMonths: 18, status: 'IN_TREATMENT', paidItems: 1, method: 'TRANSFER', time: '18:30',
+    procedures: (m) => (m === 0 ? 'สแกนฟัน 3 มิติ, เอกซเรย์พาโนรามิก' : 'เปลี่ยนชุดอุปกรณ์จัดฟันใส, ตรวจความคืบหน้า'),
+    notes: (m) => (m === 2 ? 'ค้างชำระ 2 งวด แจ้งคนไข้ให้ติดต่อการเงิน' : undefined),
+    charges: [{ description: 'เอกซเรย์พาโนรามิก', amount: 800, monthsAfterStart: 0, paid: false }],
+  },
+  {
+    // Starts today: the down payment is due at the front desk today
+    patient: 6, dentist: 'dentist1', type: 'METAL', title: 'ฟันเกบน', total: 42000, down: 6000, count: 18,
+    monthsAgo: 0, estimatedMonths: 20, status: 'IN_TREATMENT', paidItems: 0, method: 'CASH', time: '18:00',
+    procedures: () => 'ติดเครื่องมือจัดฟัน',
+  },
+  {
+    // Paid in full up front, mid-treatment
+    patient: 7, dentist: 'dentist1', type: 'CLEAR', title: 'จัดฟันใส ฟันล่างซ้อนเล็กน้อย', total: 85000, down: 85000, count: 0,
+    monthsAgo: 10, estimatedMonths: 14, status: 'IN_TREATMENT', paidItems: 1, method: 'CARD', time: '16:30',
+    procedures: (m) => (m === 0 ? 'สแกนฟัน 3 มิติ' : 'เปลี่ยนชุดอุปกรณ์จัดฟันใส, ตรวจความคืบหน้า'),
+    notes: (m) => (m === 0 ? 'หอบหืด — เตรียมยาพ่นไว้ระหว่างทำหัตถการ' : undefined),
+  },
+  {
+    // Cancelled after a few months (moved abroad): unpaid installments are waived
+    patient: 8, dentist: 'dentist1', type: 'METAL', title: 'ฟันซ้อน', total: 40000, down: 5000, count: 12,
+    monthsAgo: 6, estimatedMonths: 14, status: 'CANCELLED', paidItems: 4, method: 'TRANSFER', time: '18:00', visitMonths: 3,
+    procedures: (m) => (m === 0 ? 'ติดเครื่องมือจัดฟัน' : 'ปรับลวด, เปลี่ยนยางสี'),
+    notes: (m) => (m === 3 ? 'ผู้ปกครองแจ้งย้ายไปต่างประเทศ ขอยกเลิกการรักษา' : undefined),
+  },
 ];
 
 /** Sundays are closed: move to Monday */
@@ -316,6 +349,27 @@ async function seedPlans() {
 
     if (s.status !== 'IN_TREATMENT') await prisma.treatmentPlan.update({ where: { id: plan.id }, data: { status: s.status } });
   }
+
+  // Walk-in charges paid this month, so "revenue this month" on the dashboard is never empty
+  const dayOfMonth = Number(today.slice(8, 10));
+  const thisMonth = (daysAgo: number) => bangkokDate(-Math.min(daysAgo, dayOfMonth - 1));
+  const WALK_INS: { patient: number; items: { description: string; amount: number }[]; daysAgo: number; method: Method }[] = [
+    { patient: 9, items: [{ description: 'ตรวจและปรึกษาการจัดฟัน', amount: 500 }, { description: 'เอกซเรย์พาโนรามิก', amount: 800 }], daysAgo: 9, method: 'CASH' },
+    { patient: 7, items: [{ description: 'ขูดหินปูน', amount: 1000 }], daysAgo: 4, method: 'TRANSFER' },
+  ];
+  for (const w of WALK_INS) {
+    const patient = patients[w.patient];
+    if (!patient) continue;
+    const date = thisMonth(w.daysAgo);
+    for (const it of w.items) {
+      await prisma.charge.create({ data: { patientId: patient.id, description: it.description, amount: it.amount, chargeDate: new Date(date), createdById: users.staff } });
+    }
+    await pay(patient.id, w.items.reduce((sum, it) => sum + it.amount * 100, 0), date, w.method, users.staff, w.items.map((it) => it.description).join(', '));
+  }
+
+  // A late payer catching up on one overdue installment (still behind afterwards)
+  if (patients[5]) await pay(patients[5].id, 4800_00, thisMonth(2), 'TRANSFER', users.staff, 'ชำระค่าเอกซเรย์และงวดที่ค้าง 1 งวด');
+
   console.log(`Seeded ${PLANS.length} treatment plans`);
 }
 
