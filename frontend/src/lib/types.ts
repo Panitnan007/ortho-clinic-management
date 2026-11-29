@@ -68,3 +68,73 @@ export interface ConflictResult {
   dentist: Appointment[]
   patient: Appointment[]
 }
+
+export type InstallmentState = 'PAID' | 'PARTIAL' | 'OVERDUE' | 'UPCOMING' | 'WAIVED'
+
+export interface PlanProgress {
+  paid: number
+  outstanding: number
+  overdueAmount: number
+  overdueCount: number
+  nextDue: { dueDate: string; amount: number } | null
+  paidInstallments: number
+}
+
+export interface PlanInstallment {
+  id: number
+  seq: number
+  dueDate: string
+  amount: number
+  paid: number
+  outstanding: number
+  state: InstallmentState
+}
+
+export interface TreatmentPlan {
+  id: number
+  patientId: number
+  dentistId: number
+  type: PlanType
+  title: string | null
+  totalPrice: number
+  downPayment: number
+  installmentCount: number
+  startDate: string
+  estimatedMonths: number
+  status: PlanStatus
+  note: string | null
+  createdAt: string
+  patient: PatientRef
+  dentist: Dentist
+  progress: PlanProgress
+  installments?: PlanInstallment[]
+}
+
+export interface SchedulePreview {
+  downPayment: number
+  financed: number
+  perInstallment: number
+  lastInstallment: number
+  firstDueDate: string | null
+  lastDueDate: string | null
+  schedule: { seq: number; dueDate: string; amount: number }[]
+}
+
+export interface Visit {
+  id: number
+  patientId: number
+  planId: number | null
+  dentistId: number
+  appointmentId: number | null
+  nextAppointmentId: number | null
+  visitDate: string
+  procedures: string
+  notes: string | null
+  createdAt: string
+  patient: Omit<PatientRef, 'phone'>
+  dentist: Dentist
+  plan: { id: number; type: PlanType; title: string | null; status: PlanStatus } | null
+  appointment: { id: number; startAt: string; endAt: string; status: AppointmentStatus; reason: string | null } | null
+  nextAppointment: { id: number; startAt: string; endAt: string; status: AppointmentStatus; reason: string | null; dentist: Dentist } | null
+  attachments: { id: number; fileName: string; mimeType: string; size: number; createdAt: string }[]
+}

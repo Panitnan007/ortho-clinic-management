@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { AppointmentStatus, Dentist } from '@/lib/types'
+import { dayjs } from '@/lib/format'
+import type { AppointmentStatus, ConflictResult, Dentist } from '@/lib/types'
 
 export const statusTone: Record<AppointmentStatus, 'amber' | 'blue' | 'green' | 'red' | 'gray'> = {
   PENDING: 'amber',
@@ -60,3 +61,31 @@ export function endTimeOptions(start: string, current?: number) {
 
 /** 30 → "30 นาที", 90 → "1 ชม. 30 นาที" */
 export const fmtDuration = (d: number) => (d < 60 ? `${d} นาที` : d % 60 ? `${Math.floor(d / 60)} ชม. ${d % 60} นาที` : `${d / 60} ชม.`)
+
+/**
+ * Live availability for a slot (dentist clash blocks saving; patient clash warns).
+ * Shared by the appointment form and the "next appointment" part of the visit form.
+ */
+export function useAvailability(args: {
+  enabled: boolean
+  dentistId?: number | ''
+  patientId?: number
+  start: ReturnType<typeof dayjs> | null
+  minutes: number
+  excludeId?: number
+}) {
+  const { enabled, dentistId, patientId, start, minutes, excludeId } = args
+  const ready = enabled && !!dentistId && !!start && !start.isBefore(dayjs())
+  const q = useQuery({
+    queryKey: ['appointments', 'conflicts', dentistId, patientId, start?.toISOString(), minutes, excludeId],
+    queryFn: () =>
+      api
+        .get<ConflictResult>('/appointments/conflicts', {
+          params: { dentistId, patientId, startAt: start!.toISOString(), endAt: start!.add(minutes, 'minute').toISOString(), excludeId },
+        })
+        .then((r) => r.data),
+    enabled: ready,
+    staleTime: 0,
+  })
+  return { ready, loading: q.isLoading, dentist: q.data?.dentist ?? [], patient: q.data?.patient ?? [] }
+}

@@ -42,8 +42,9 @@ html.dark {
   --color-slate-400: #a1a1a1;
   --color-slate-500: #858585;
   --color-slate-600: #5e5e5e;
-  --color-slate-700: #3a3a3a;
-  --color-slate-800: #242424;
+  /* borders: clearly visible against #121212 cards and the #000 page */
+  --color-slate-700: #4a4a4a;
+  --color-slate-800: #333333;
   --color-slate-900: #121212;
   --color-slate-950: #000000;
 }

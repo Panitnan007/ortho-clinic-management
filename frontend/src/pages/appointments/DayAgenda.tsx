@@ -91,9 +91,8 @@ export function DayAgenda({
   const now = useNow()
   const isToday = day.isSame(now, 'day')
   const canBook = !day.endOf('day').isBefore(now)
-  // The "now" line goes just before the first appointment that hasn't started yet
-  const nextId = isToday ? appointments.find((a) => dayjs(a.startAt).isAfter(now))?.id : undefined
-  const nowLineAtEnd = isToday && nextId === undefined && now.hour() < 20
+  // The "now" line lives in the period that contains the current time, before that period's next appointment
+  const nowHour = now.hour()
 
   const counts = {
     total: appointments.filter((a) => a.status !== 'CANCELLED').length,
@@ -123,6 +122,9 @@ export function DayAgenda({
             const h = dayjs(a.startAt).hour()
             return h >= p.from && h < p.to
           })
+          const lineHere = isToday && nowHour >= p.from && nowHour < p.to
+          const lineBeforeId = lineHere ? items.find((a) => dayjs(a.startAt).isAfter(now))?.id : undefined
+          const lineAtEnd = lineHere && lineBeforeId === undefined
           return (
             <section key={p.key} aria-label={p.label}>
               <div className="mb-2 flex items-center gap-3">
@@ -131,6 +133,11 @@ export function DayAgenda({
                 <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
               </div>
 
+              {items.length === 0 && lineHere && (
+                <ol className="mb-2">
+                  <NowLine now={now} />
+                </ol>
+              )}
               {items.length === 0 ? (
                 canBook ? (
                   <button
@@ -146,22 +153,18 @@ export function DayAgenda({
                 <ol className="space-y-2">
                   {items.map((a, i) => (
                     <Fragment key={a.id}>
-                      {a.id === nextId && <NowLine now={now} />}
+                      {a.id === lineBeforeId && <NowLine now={now} />}
                       <li style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }} className="animate-row-in">
                         <AgendaItem a={a} showDentist={showDentist} onOpen={onOpen} />
                       </li>
                     </Fragment>
                   ))}
+                  {lineAtEnd && <NowLine now={now} />}
                 </ol>
               )}
             </section>
           )
         })}
-        {nowLineAtEnd && (
-          <ol>
-            <NowLine now={now} />
-          </ol>
-        )}
       </div>
     </div>
   )

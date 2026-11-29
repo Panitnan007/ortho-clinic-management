@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '@/lib/api'
-import { dayjs, fmtTime } from '@/lib/format'
-import type { Appointment, ConflictResult, PatientRef } from '@/lib/types'
+import { dayjs } from '@/lib/format'
+import type { Appointment, PatientRef } from '@/lib/types'
 import { useAuth } from '@/auth/AuthContext'
 import { Alert, Button, Field, Input, Modal, Textarea } from '@/components/ui'
 import { Select } from '@/components/Select'
 import { PatientPicker } from '@/components/PatientPicker'
 import { toast } from '@/components/toast'
-import { TIME_SLOTS, endTimeOptions, fmtDuration, toMinutes, useDentists } from './shared'
+import { useAvailability, useDentists } from './shared'
+import { SlotFields, slotFrom, slotStart, type Slot } from './SlotFields'
 
 export interface AppointmentDraft {
   start?: Date
@@ -40,9 +40,7 @@ export function AppointmentFormModal({
 
   const [patient, setPatient] = useState<PatientRef | null>(null)
   const [dentistId, setDentistId] = useState<number | ''>('')
-  const [date, setDate] = useState('')
-  const [time, setTime] = useState('09:00')
-  const [duration, setDuration] = useState(30)
+  const [slot, setSlot] = useState<Slot>(() => slotFrom(dayjs().add(1, 'day').hour(9).minute(0)))
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -54,42 +52,26 @@ export function AppointmentFormModal({
     const end = appointment ? dayjs(appointment.endAt) : draft?.end ? dayjs(draft.end) : start.add(30, 'minute')
     setPatient(appointment?.patient ?? draft?.patient ?? null)
     setDentistId(appointment?.dentistId ?? draft?.dentistId ?? (user?.role === 'DENTIST' ? user.id : ''))
-    setDate(start.format('YYYY-MM-DD'))
-    setTime(start.format('HH:mm'))
-    setDuration(Math.max(15, end.diff(start, 'minute')))
+    setSlot(slotFrom(start, end.diff(start, 'minute')))
     setReason(appointment?.reason ?? '')
     setNote(appointment?.note ?? '')
     setSubmitted(false)
   }, [open, appointment, draft, user])
 
-  const startAt = useMemo(() => (date && time ? dayjs(`${date}T${time}`) : null), [date, time])
-  const endAt = startAt?.add(duration, 'minute') ?? null
-  const inPast = !!startAt && startAt.isBefore(dayjs())
-  const ready = !!patient && !!dentistId && !!startAt && !inPast
-
-  const conflicts = useQuery({
-    queryKey: ['appointments', 'conflicts', dentistId, patient?.id, startAt?.toISOString(), duration, appointment?.id],
-    queryFn: () =>
-      api
-        .get<ConflictResult>('/appointments/conflicts', {
-          params: {
-            dentistId,
-            patientId: patient?.id,
-            startAt: startAt!.toISOString(),
-            endAt: endAt!.toISOString(),
-            excludeId: appointment?.id,
-          },
-        })
-        .then((r) => r.data),
-    enabled: open && ready,
-    staleTime: 0,
+  const startAt = slotStart(slot)
+  const availability = useAvailability({
+    enabled: open && !!patient,
+    dentistId,
+    patientId: patient?.id,
+    start: startAt,
+    minutes: slot.duration,
+    excludeId: appointment?.id,
   })
-  const dentistClash = conflicts.data?.dentist ?? []
-  const patientClash = conflicts.data?.patient ?? []
+  const ready = !!patient && availability.ready
 
   const save = useMutation({
     mutationFn: () => {
-      const times = { startAt: startAt!.toISOString(), endAt: endAt!.toISOString() }
+      const times = { startAt: startAt!.toISOString(), endAt: startAt!.add(slot.duration, 'minute').toISOString() }
       return isReschedule
         ? api.patch<Appointment>(`/appointments/${appointment!.id}/reschedule`, { ...times, dentistId }).then((r) => r.data)
         : api
@@ -106,7 +88,7 @@ export function AppointmentFormModal({
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     setSubmitted(true)
-    if (!ready || dentistClash.length) return
+    if (!ready || availability.dentist.length) return
     save.mutate()
   }
 
@@ -118,7 +100,7 @@ export function AppointmentFormModal({
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>ยกเลิก</Button>
-          <Button form="appointment-form" type="submit" loading={save.isPending} disabled={dentistClash.length > 0}>
+          <Button form="appointment-form" type="submit" loading={save.isPending} disabled={availability.dentist.length > 0}>
             {isReschedule ? 'ยืนยันเวลาใหม่' : 'บันทึกนัดหมาย'}
           </Button>
         </>
@@ -140,77 +122,7 @@ export function AppointmentFormModal({
           </Select>
         </Field>
 
-        <Field label="วันที่" required error={inPast ? 'ไม่สามารถนัดย้อนหลังได้' : undefined}>
-          <Input type="date" value={date} min={dayjs().format('YYYY-MM-DD')} onChange={(e) => setDate(e.target.value)} required aria-invalid={inPast} />
-        </Field>
-
-        {/* Start – end, so the booked range reads at a glance */}
-        <fieldset>
-          <legend className="mb-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
-            เวลานัด<span className="ml-0.5 text-rose-600">*</span>
-          </legend>
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <Select
-              aria-label="เวลาเริ่ม"
-              value={time}
-              onChange={(e) => {
-                // keep the same length when moving the start, but never past closing time
-                const start = toMinutes(e.target.value)
-                setTime(e.target.value)
-                setDuration((d) => Math.min(d, toMinutes('20:00') - start))
-              }}
-            >
-              {!TIME_SLOTS.includes(time) && <option value={time}>{time} น.</option>}
-              {TIME_SLOTS.map((t) => (
-                <option key={t} value={t}>{t} น.</option>
-              ))}
-            </Select>
-            <span className="text-slate-400" aria-hidden>–</span>
-            <Select aria-label="เวลาสิ้นสุด" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-              {endTimeOptions(time, duration).map((o) => (
-                <option key={o.minutes} value={o.minutes}>{o.label}</option>
-              ))}
-            </Select>
-          </div>
-          <p className="num mt-1 text-sm text-slate-500">
-            {time}–{endAt?.format('HH:mm')} น. · รวม {fmtDuration(duration)}
-          </p>
-        </fieldset>
-
-        {/* Live availability */}
-        {ready && !conflicts.isLoading && (
-          <div className="animate-fade-in">
-            {dentistClash.length > 0 ? (
-              <Alert>
-                <p className="flex items-center gap-1.5 font-semibold">
-                  <AlertTriangle className="size-4" /> เวลานี้ทันตแพทย์ไม่ว่าง
-                </p>
-                <ul className="mt-1 space-y-0.5">
-                  {dentistClash.map((c) => (
-                    <li key={c.id} className="num">
-                      {fmtTime(c.startAt)}–{fmtTime(c.endAt)} น. คุณ{c.patient.firstName} {c.patient.lastName}
-                    </li>
-                  ))}
-                </ul>
-              </Alert>
-            ) : patientClash.length > 0 ? (
-              <Alert tone="amber">
-                <p className="flex items-center gap-1.5 font-semibold">
-                  <AlertTriangle className="size-4" /> คนไข้มีนัดอื่นในเวลานี้
-                </p>
-                {patientClash.map((c) => (
-                  <p key={c.id} className="num">
-                    {fmtTime(c.startAt)}–{fmtTime(c.endAt)} น. กับ{c.dentist.fullName}
-                  </p>
-                ))}
-              </Alert>
-            ) : (
-              <p className="num flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
-                <CheckCircle2 className="size-4" /> ว่าง · {startAt!.format('ddd D MMM')} {startAt!.format('HH:mm')}–{endAt!.format('HH:mm')} น.
-              </p>
-            )}
-          </div>
-        )}
+        <SlotFields slot={slot} onChange={setSlot} availability={availability} />
 
         {!isReschedule && (
           <>
