@@ -13,12 +13,16 @@ import { outstandingItems, usePatientBilling } from './shared'
  * A patient's money in one place: balance, what's owed (in payment order), extra charges and receipts.
  * Used by the billing page and by the patient's history page.
  */
+/** Long schedules (24 installments) show the next few; the rest behind a toggle */
+const DUE_PREVIEW = 6
+
 export function PatientBillingPanel({ patientId, autoPay }: { patientId: number; autoPay?: boolean }) {
   const { can } = useAuth()
   const navigate = useNavigate()
   const { data: billing, isLoading } = usePatientBilling(patientId)
   const [paying, setPaying] = useState(false)
   const [charging, setCharging] = useState(false)
+  const [showAllDue, setShowAllDue] = useState(false)
   const cashier = can('ADMIN', 'STAFF')
   const canCharge = can('ADMIN', 'STAFF', 'DENTIST')
 
@@ -41,8 +45,9 @@ export function PatientBillingPanel({ patientId, autoPay }: { patientId: number;
   const plans = billing.plans.filter((p) => p.status !== 'CANCELLED')
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    // Container queries: the panel lays out by its own width (full page or inside the patient tab)
+    <div className="@container space-y-5">
+      <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
         <Summary label="ยอดที่เรียกเก็บ" value={fmtMoney(s.billed)} sub={billing.charges.length ? `รวมค่าใช้จ่ายอื่น ${billing.charges.length} รายการ` : 'ตามแผนการรักษา'} />
         <Summary label="ชำระแล้ว" value={fmtMoney(s.paid)} sub={`${pct}%`}>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" aria-hidden>
@@ -63,8 +68,8 @@ export function PatientBillingPanel({ patientId, autoPay }: { patientId: number;
               const monthly = p.installments.filter((i) => i.seq > 0)
               const paidCount = monthly.filter((i) => i.state === 'PAID').length
               return (
-                <li key={p.id} className="num grid gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,1fr))] sm:items-center">
-                  <div className="min-w-0 leading-snug">
+                <li key={p.id} className="num grid gap-x-6 gap-y-2 px-4 py-3 @3xl:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,1fr))] @3xl:items-center grid-cols-2">
+                  <div className="col-span-2 min-w-0 leading-snug @3xl:col-span-1">
                     <p className="truncate font-medium text-slate-900 dark:text-slate-100">
                       {planTypeLabel[p.type]}
                       {p.title && <span className="font-normal text-slate-500"> · {p.title}</span>}
@@ -85,7 +90,7 @@ export function PatientBillingPanel({ patientId, autoPay }: { patientId: number;
         </Card>
       )}
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 @5xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         {/* Owed, in the order a payment settles it */}
         <Card className="self-start">
           <CardHeader
@@ -109,7 +114,7 @@ export function PatientBillingPanel({ patientId, autoPay }: { patientId: number;
             <EmptyState title="ไม่มียอดค้างชำระ" hint="ชำระครบทุกรายการแล้ว" />
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {due.map((d, i) => (
+              {(showAllDue ? due : due.slice(0, DUE_PREVIEW)).map((d, i) => (
                 <li
                   key={d.key}
                   style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }}
@@ -136,6 +141,14 @@ export function PatientBillingPanel({ patientId, autoPay }: { patientId: number;
                 </li>
               ))}
             </ul>
+          )}
+          {due.length > DUE_PREVIEW && (
+            <button
+              onClick={() => setShowAllDue((v) => !v)}
+              className="num w-full border-t border-slate-100 py-2.5 text-sm font-medium text-brand-700 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:text-brand-300 dark:hover:bg-slate-800/40"
+            >
+              {showAllDue ? 'แสดงน้อยลง' : `แสดงทั้งหมด ${due.length} รายการ`}
+            </button>
           )}
         </Card>
 
@@ -214,7 +227,7 @@ function Figure({ label, value, sub }: { label: string; value: string; sub?: str
   return (
     <div className="min-w-0 leading-snug">
       <p className="text-sm text-slate-500">{label}</p>
-      <p className="truncate font-medium text-slate-900 dark:text-slate-100">{value}</p>
+      <p className="font-medium text-slate-900 dark:text-slate-100">{value}</p>
       {sub && <p className="text-sm text-slate-500">{sub}</p>}
     </div>
   )

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Pencil, Phone, ShieldAlert } from 'lucide-react'
 import { api } from '@/lib/api'
@@ -8,6 +8,9 @@ import type { Patient } from '@/lib/types'
 import { useAuth } from '@/auth/AuthContext'
 import { Avatar, Button, Card, CardHeader, EmptyState, Spinner, cx } from '@/components/ui'
 import { PatientFormModal } from './PatientFormModal'
+import { AppointmentsTab, TreatmentTab, usePatientAppointments } from './PatientTabs'
+import { PatientBillingPanel } from '../billing/PatientBillingPanel'
+import { usePatientBilling } from '../billing/shared'
 
 const TABS = [
   { key: 'appointments', label: 'นัดหมาย' },
@@ -23,7 +26,15 @@ export function PatientDetailPage() {
   const id = Number(useParams().id)
   const { can } = useAuth()
   const [editing, setEditing] = useState(false)
-  const [tab, setTab] = useState<TabKey>('appointments')
+  // The tab lives in the URL (?tab=billing) so it survives refresh and can be linked to
+  const [params, setParams] = useSearchParams()
+  const tab: TabKey = TABS.some((t) => t.key === params.get('tab')) ? (params.get('tab') as TabKey) : 'appointments'
+  const setTab = (t: TabKey) => setParams(t === 'appointments' ? {} : { tab: t }, { replace: true })
+  // Small counters on the tabs
+  const appts = usePatientAppointments(id)
+  const billing = usePatientBilling(id)
+  const upcoming = appts.data?.filter((a) => (a.status === 'PENDING' || a.status === 'CONFIRMED') && new Date(a.endAt) > new Date()).length ?? 0
+  const overdue = billing.data?.summary.overdueCount ?? 0
 
   const { data: patient, isLoading, isError } = useQuery({
     queryKey: ['patient', id],
@@ -99,8 +110,9 @@ export function PatientDetailPage() {
           </dl>
         </Card>
 
+        <div className="min-w-0 space-y-4">
         <Card>
-          <div role="tablist" className="flex gap-1 border-b border-slate-200 px-2 dark:border-slate-800">
+          <div role="tablist" className="no-scrollbar flex gap-1 overflow-x-auto px-2">
             {TABS.map((t) => (
               <button
                 key={t.key}
@@ -108,25 +120,42 @@ export function PatientDetailPage() {
                 aria-selected={tab === t.key}
                 onClick={() => setTab(t.key)}
                 className={cx(
-                  '-mb-px border-b-2 px-4 py-3 font-medium transition-colors duration-200',
+                  'inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 font-medium whitespace-nowrap transition-colors duration-200',
                   tab === t.key
                     ? 'border-brand-600 text-brand-700 dark:border-brand-400 dark:text-white'
                     : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300',
                 )}
               >
                 {t.label}
+                {t.key === 'appointments' && upcoming > 0 && <Badge>{upcoming}</Badge>}
+                {t.key === 'billing' && overdue > 0 && <Badge red>ค้าง {overdue}</Badge>}
               </button>
             ))}
           </div>
-          {/* Filled in on day 2: appointments, treatment plans + visits, billing summary */}
-          <div key={tab} className="animate-fade-in">
-            <EmptyState title="ยังไม่มีข้อมูล" hint="ส่วนนี้จะแสดงประวัติเมื่อมีการนัดหมาย การรักษา หรือการชำระเงิน" />
-          </div>
         </Card>
+          <div key={tab} className="animate-fade-in">
+            {tab === 'appointments' && <AppointmentsTab patient={patient} />}
+            {tab === 'treatment' && <TreatmentTab patient={patient} />}
+            {tab === 'billing' && <PatientBillingPanel patientId={patient.id} />}
+          </div>
+        </div>
       </div>
 
       <PatientFormModal open={editing} onClose={() => setEditing(false)} patient={patient} />
     </>
+  )
+}
+
+function Badge({ children, red }: { children: ReactNode; red?: boolean }) {
+  return (
+    <span
+      className={cx(
+        'num rounded-full px-2 text-xs leading-5 font-medium',
+        red ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' : 'bg-brand-100 text-brand-800 dark:bg-brand-900/60 dark:text-brand-100',
+      )}
+    >
+      {children}
+    </span>
   )
 }
 
