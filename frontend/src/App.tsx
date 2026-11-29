@@ -2,7 +2,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import type { Role } from '@/lib/types'
 import { Layout } from '@/components/Layout'
-import { EmptyState, PageHeader, Spinner } from '@/components/ui'
+import { EmptyState, Spinner } from '@/components/ui'
 import { LoginPage } from '@/pages/LoginPage'
 import { PatientsPage } from '@/pages/patients/PatientsPage'
 import { PatientDetailPage } from '@/pages/patients/PatientDetailPage'
@@ -12,6 +12,7 @@ import { PlanDetailPage } from '@/pages/treatments/PlanDetailPage'
 import { BillingPage, PatientBillingPage } from '@/pages/billing/BillingPage'
 import { ReceiptPage } from '@/pages/billing/ReceiptPage'
 import { DashboardPage } from '@/pages/dashboard/DashboardPage'
+import { UsersPage } from '@/pages/users/UsersPage'
 
 /** Redirects to /login when signed out, and away from pages the role may not open. */
 function RequireAuth({ roles }: { roles?: Role[] }) {
@@ -23,9 +24,6 @@ function RequireAuth({ roles }: { roles?: Role[] }) {
   return <Outlet />
 }
 
-function ComingSoon({ title }: { title: string }) {
-  return <PageHeader title={title} meta="กำลังพัฒนา" />
-}
 
 export default function App() {
   return (
@@ -47,7 +45,7 @@ export default function App() {
             <Route path="billing/receipts/:id" element={<ReceiptPage />} />
           </Route>
           <Route element={<RequireAuth roles={['ADMIN']} />}>
-            <Route path="users" element={<ComingSoon title="ผู้ใช้งาน" />} />
+            <Route path="users" element={<UsersPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

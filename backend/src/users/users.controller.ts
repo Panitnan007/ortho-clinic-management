@@ -1,16 +1,28 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags, PartialType } from '@nestjs/swagger';
-import { PasswordHasher } from '@nestjs/authentication';
-import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiConflictResponse, ApiTags, PartialType } from '@nestjs/swagger';
+import { CurrentUser, PasswordHasher } from '@nestjs/authentication';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Roles } from '../auth/roles.js';
+import type { AuthUser } from '../auth/auth.types.js';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 class CreateUserDto {
-  @IsString() @IsNotEmpty() username: string;
-  @IsString() @MinLength(8) password: string;
-  @IsString() @IsNotEmpty() fullName: string;
-  @IsEnum(Role) role: Role;
+  /** a–z, 0–9, . _ - (3–30 characters) @example dentist3 */
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @IsString()
+  @Matches(/^[a-z0-9._-]{3,30}$/, { message: 'ชื่อผู้ใช้ต้องเป็น a–z, 0–9, . _ - ความยาว 3–30 ตัวอักษร' })
+  username: string;
+
+  @IsString() @MinLength(8, { message: 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร' }) @MaxLength(72) password: string;
+
+  /** @example ทพ. วิชัย ฟันดี */
+  @Transform(trim) @IsString() @IsNotEmpty({ message: 'กรุณากรอกชื่อ-นามสกุล' }) @MaxLength(100) fullName: string;
+
+  @IsEnum(Role, { message: 'บทบาทไม่ถูกต้อง' }) role: Role;
 }
 
 class UpdateUserDto extends PartialType(CreateUserDto) {
@@ -24,6 +36,7 @@ const publicFields = {
   role: true,
   isActive: true,
   createdAt: true,
+  updatedAt: true,
 } as const;
 
 @ApiTags('Users')
@@ -38,7 +51,7 @@ export class UsersController {
   @Roles(Role.ADMIN)
   @Get()
   list() {
-    return this.prisma.user.findMany({ select: publicFields, orderBy: { id: 'asc' } });
+    return this.prisma.user.findMany({ select: publicFields, orderBy: [{ isActive: 'desc' }, { role: 'asc' }, { id: 'asc' }] });
   }
 
   /** Active dentists — used by appointment and plan forms (any signed-in user). */
@@ -52,6 +65,7 @@ export class UsersController {
   }
 
   @Roles(Role.ADMIN)
+  @ApiConflictResponse({ description: 'Username already taken' })
   @Post()
   async create(@Body() dto: CreateUserDto) {
     const { password, ...rest } = dto;
@@ -61,9 +75,25 @@ export class UsersController {
     });
   }
 
+  /**
+   * Edit name / role / password, or deactivate. Deactivated users can't sign in and their open
+   * sessions stop working (the token check reads isActive). Records they made are kept.
+   * An admin can't lock themselves out, and the last active admin can't be removed.
+   */
   @Roles(Role.ADMIN)
   @Patch(':id')
-  async update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateUserDto) {
+  async update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateUserDto, @CurrentUser() me: AuthUser) {
+    const target = await this.prisma.user.findUnique({ where: { id } });
+    if (!target) throw new NotFoundException('ไม่พบผู้ใช้');
+
+    const losesAdmin = target.role === Role.ADMIN && target.isActive && (dto.isActive === false || (dto.role !== undefined && dto.role !== Role.ADMIN));
+    if (losesAdmin) {
+      if (id === me.id) throw new BadRequestException('ไม่สามารถปิดบัญชีหรือเปลี่ยนบทบาทของตัวเองได้');
+      const admins = await this.prisma.user.count({ where: { role: Role.ADMIN, isActive: true } });
+      if (admins <= 1) throw new BadRequestException('ต้องมีผู้ดูแลระบบที่ใช้งานอยู่อย่างน้อย 1 คน');
+    }
+    if (dto.isActive === false && id === me.id) throw new BadRequestException('ไม่สามารถปิดบัญชีของตัวเองได้');
+
     const { password, ...rest } = dto;
     return this.prisma.user.update({
       where: { id },
