@@ -6,7 +6,7 @@ import thLocale from '@fullcalendar/core/locales/th'
 import type { EventContentArg, EventDropArg } from '@fullcalendar/core'
 import type { EventResizeDoneArg } from '@fullcalendar/interaction'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { api, errorMessage } from '@/lib/api'
 import { appointmentStatusLabel, dayjs } from '@/lib/format'
 import type { Appointment, AppointmentStatus } from '@/lib/types'
@@ -16,6 +16,7 @@ import { toast } from '@/components/toast'
 import { AppointmentFormModal, type AppointmentDraft } from './AppointmentFormModal'
 import { AppointmentDetailModal } from './AppointmentDetailModal'
 import { DayAgenda, WeekStrip, startOfWeek } from './DayAgenda'
+import { MonthPicker } from './MonthPicker'
 import { CLINIC_HOURS, statusEventClass, statusTone, useDentists } from './shared'
 
 type View = 'day' | 'week'
@@ -49,6 +50,7 @@ export function AppointmentsPage() {
   const [draft, setDraft] = useState<AppointmentDraft | null>(null)
   const [rescheduling, setRescheduling] = useState<Appointment | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [monthOpen, setMonthOpen] = useState(false)
 
   const effectiveView: View = phone ? 'day' : view
   const weekStart = startOfWeek(day)
@@ -135,11 +137,20 @@ export function AppointmentsPage() {
             <Button variant="ghost" className="h-9 shrink-0 px-2" onClick={() => setDay(day.subtract(7, 'day'))} aria-label="สัปดาห์ก่อน">
               <ChevronLeft className="size-5" />
             </Button>
-            <h2 className={cx('num min-w-0 flex-1 truncate text-center text-lg font-semibold transition-opacity sm:flex-none sm:px-2', isFetching && 'opacity-60')}>{monthLabel}</h2>
+            {/* The month label also opens the month view */}
+            <button
+              onClick={() => setMonthOpen(true)}
+              className={cx('num min-w-0 flex-1 truncate rounded-md px-2 py-1 text-center text-lg font-semibold transition-[opacity,background-color] hover:bg-slate-100 sm:flex-none dark:hover:bg-slate-800', isFetching && 'opacity-60')}
+            >
+              {monthLabel}
+            </button>
             <Button variant="ghost" className="h-9 shrink-0 px-2" onClick={() => setDay(day.add(7, 'day'))} aria-label="สัปดาห์ถัดไป">
               <ChevronRight className="size-5" />
             </Button>
-            <Button variant="secondary" className="ml-1 h-8 shrink-0 px-3 text-sm sm:ml-auto" onClick={() => setDay(dayjs().startOf('day'))}>วันนี้</Button>
+            <Button variant="secondary" className="ml-1 h-9 shrink-0 px-2.5 text-sm sm:ml-auto sm:px-3" onClick={() => setMonthOpen(true)} aria-label="ดูทั้งเดือน">
+              <CalendarDays className="size-4" />
+              <span className="hidden sm:inline">ดูทั้งเดือน</span>
+            </Button>
           </div>
 
           <WeekStrip selected={day} counts={counts} onSelect={setDay} />
@@ -245,6 +256,7 @@ export function AppointmentsPage() {
         )}
       </Card>
 
+      <MonthPicker open={monthOpen} onClose={() => setMonthOpen(false)} selected={day} dentistId={dentistId} onPick={setDay} />
       <AppointmentFormModal open={!!draft} draft={draft ?? undefined} onClose={() => setDraft(null)} />
       <AppointmentFormModal open={!!rescheduling} appointment={rescheduling} onClose={() => setRescheduling(null)} />
       <AppointmentDetailModal
