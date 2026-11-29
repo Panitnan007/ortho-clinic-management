@@ -1,12 +1,13 @@
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '@/lib/api'
 import { dayjs } from '@/lib/format'
 import type { Patient } from '@/lib/types'
-import { Alert, Button, Field, Input, Modal, Select, Textarea } from '@/components/ui'
+import { Alert, Button, Field, Input, Modal, Textarea } from '@/components/ui'
+import { Select } from '@/components/Select'
 
 const schema = z.object({
   firstName: z.string().trim().min(1, 'กรุณากรอกชื่อ'),
@@ -45,7 +46,7 @@ const toPayload = (v: FormValues) =>
 export function PatientFormModal({ open, onClose, patient, onSaved }: { open: boolean; onClose: () => void; patient?: Patient | null; onSaved?: (p: Patient) => void }) {
   const qc = useQueryClient()
   const isEdit = !!patient
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: toForm(patient) })
+  const { register, control, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: toForm(patient) })
 
   useEffect(() => {
     if (open) reset(toForm(patient))
@@ -92,12 +93,18 @@ export function PatientFormModal({ open, onClose, patient, onSaved }: { open: bo
           <Input type="date" {...register('birthDate')} aria-invalid={!!errors.birthDate} />
         </Field>
         <Field label="เพศ">
-          <Select {...register('gender')}>
-            <option value="">ไม่ระบุ</option>
-            <option value="M">ชาย</option>
-            <option value="F">หญิง</option>
-            <option value="OTHER">อื่น ๆ</option>
-          </Select>
+          <Controller
+            name="gender"
+            control={control}
+            render={({ field }) => (
+              <Select name={field.name} value={field.value ?? ''} onChange={(e) => field.onChange(e.target.value)} aria-label="เพศ">
+                <option value="">ไม่ระบุ</option>
+                <option value="M">ชาย</option>
+                <option value="F">หญิง</option>
+                <option value="OTHER">อื่น ๆ</option>
+              </Select>
+            )}
+          />
         </Field>
         <Field label="เบอร์โทร" required error={errors.phone?.message}>
           <Input {...register('phone')} inputMode="tel" placeholder="081-234-5678" aria-invalid={!!errors.phone} />
