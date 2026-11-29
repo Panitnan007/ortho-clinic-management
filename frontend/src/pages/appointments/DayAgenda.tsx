@@ -125,6 +125,7 @@ export function DayAgenda({
           const lineHere = isToday && nowHour >= p.from && nowHour < p.to
           const lineBeforeId = lineHere ? items.find((a) => dayjs(a.startAt).isAfter(now))?.id : undefined
           const lineAtEnd = lineHere && lineBeforeId === undefined
+          const addAt = canBook ? suggestStart(day, p, items, now) : null
           return (
             <section key={p.key} aria-label={p.label}>
               <div className="mb-2 flex items-center gap-3">
@@ -139,13 +140,8 @@ export function DayAgenda({
                 </ol>
               )}
               {items.length === 0 ? (
-                canBook ? (
-                  <button
-                    onClick={() => onAdd(day.hour(Number(p.slot.slice(0, 2))).minute(0).toDate())}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 py-3 text-sm text-slate-500 transition-colors hover:border-brand-400 hover:bg-brand-50/50 hover:text-brand-700 dark:border-slate-700 dark:hover:border-brand-500 dark:hover:bg-slate-800/50 dark:hover:text-brand-200"
-                  >
-                    <Plus className="size-4" /> ว่าง — เพิ่มนัด{p.label}
-                  </button>
+                addAt ? (
+                  <AddButton at={addAt} label={`ว่าง — เพิ่มนัด${p.label}`} onAdd={onAdd} />
                 ) : (
                   <p className="py-2 text-sm text-slate-400">ไม่มีนัด</p>
                 )
@@ -160,6 +156,12 @@ export function DayAgenda({
                     </Fragment>
                   ))}
                   {lineAtEnd && <NowLine now={now} />}
+                  {/* Book right after the last appointment of this period */}
+                  {addAt && (
+                    <li className="pl-[4.5rem] sm:pl-[5.25rem]">
+                      <AddButton at={addAt} label={`เพิ่มนัด ${addAt.format('HH:mm')} น.`} onAdd={onAdd} compact />
+                    </li>
+                  )}
                 </ol>
               )}
             </section>
@@ -167,6 +169,39 @@ export function DayAgenda({
         })}
       </div>
     </div>
+  )
+}
+
+/**
+ * Where a new booking in this period would start: right after the period's last appointment
+ * (or at its opening), never in the past. null when the period has no time left.
+ */
+function suggestStart(day: Dayjs, p: (typeof PERIODS)[number], items: Appointment[], now: Dayjs): Dayjs | null {
+  const at_ = (hm: string) => day.hour(Number(hm.slice(0, 2))).minute(Number(hm.slice(3, 5))).second(0).millisecond(0)
+  const open = at_(p.slot)
+  const close = at_(p.range.slice(-5))
+  let at = items
+    .filter((a) => a.status !== 'CANCELLED')
+    .reduce((t, a) => (dayjs(a.endAt).isAfter(t) ? dayjs(a.endAt) : t), open)
+  if (at.isBefore(now)) {
+    // next quarter hour from now
+    const m = now.minute()
+    at = now.minute(m + (15 - (m % 15))).second(0).millisecond(0)
+  }
+  return at.add(15, 'minute').isAfter(close) ? null : at
+}
+
+function AddButton({ at, label, onAdd, compact }: { at: Dayjs; label: string; onAdd: (start: Date) => void; compact?: boolean }) {
+  return (
+    <button
+      onClick={() => onAdd(at.toDate())}
+      className={cx(
+        'flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 text-sm text-slate-500 transition-colors hover:border-brand-400 hover:bg-brand-50/50 hover:text-brand-700 dark:border-slate-700 dark:hover:border-brand-500 dark:hover:bg-slate-800/50 dark:hover:text-brand-200',
+        compact ? 'py-2' : 'py-3',
+      )}
+    >
+      <Plus className="size-4" /> <span className="num">{label}</span>
+    </button>
   )
 }
 
