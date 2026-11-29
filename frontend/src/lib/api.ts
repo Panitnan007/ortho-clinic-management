@@ -22,7 +22,8 @@ api.interceptors.response.use(
   (error: AxiosError) => {
     // Expired or invalid token anywhere except the login call itself → AuthProvider signs out,
     // and the route guard sends the user to the login page (works with both router modes).
-    if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
+    // (login: wrong password; logout: the session is ending anyway)
+    if (error.response?.status === 401 && !/\/auth\/(login|logout)/.test(error.config?.url ?? '')) {
       tokenStore.clear()
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
     }

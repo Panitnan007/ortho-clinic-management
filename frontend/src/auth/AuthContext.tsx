@@ -41,7 +41,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(() => {
-    api.post('/auth/logout').catch(() => undefined)
+    // Send the token explicitly: the request interceptor runs after this function has already cleared it,
+    // and a 401 from a token-less logout used to fire the "session expired" handler late — wiping the token
+    // of whoever had signed in again in the meantime.
+    const token = tokenStore.get()
+    if (token) api.post('/auth/logout', null, { headers: { Authorization: `Bearer ${token}` } }).catch(() => undefined)
     tokenStore.clear()
     setUser(null)
   }, [])
