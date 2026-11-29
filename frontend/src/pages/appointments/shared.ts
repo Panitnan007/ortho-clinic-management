@@ -27,7 +27,6 @@ export function useDentists() {
   })
 }
 
-export const DURATIONS = [15, 30, 45, 60, 90, 120]
 
 /** 08:00 … 19:45 in 15-minute steps — a select is easier than a time picker on phones */
 export const TIME_SLOTS = Array.from({ length: 48 }, (_, i) => {
@@ -36,3 +35,28 @@ export const TIME_SLOTS = Array.from({ length: 48 }, (_, i) => {
 })
 
 export const CLINIC_HOURS = { start: '08:00', end: '20:00' }
+
+export const toMinutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5))
+const toHm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+
+/**
+ * End-time choices for a start time: every 15 minutes up to 4 hours (the API limit) or closing time.
+ * Each option's value is the duration in minutes; the label is the clock time (short enough for a phone).
+ * `current` is kept even if off-grid (e.g. an appointment booked by dragging on the calendar).
+ */
+export function endTimeOptions(start: string, current?: number) {
+  const s = toMinutes(start)
+  const last = Math.min(s + 240, toMinutes(CLINIC_HOURS.end))
+  const durations = new Set<number>()
+  for (let m = s + 15; m <= last; m += 15) durations.add(m - s)
+  if (current && current > 0) durations.add(current)
+  return [...durations]
+    .sort((a, b) => a - b)
+    .map((d) => ({
+      minutes: d,
+      label: `${toHm(s + d)} น.`,
+    }))
+}
+
+/** 30 → "30 นาที", 90 → "1 ชม. 30 นาที" */
+export const fmtDuration = (d: number) => (d < 60 ? `${d} นาที` : d % 60 ? `${Math.floor(d / 60)} ชม. ${d % 60} นาที` : `${d / 60} ชม.`)

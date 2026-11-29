@@ -8,7 +8,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { Alert, Button, Field, Input, Modal, Select, Textarea } from '@/components/ui'
 import { PatientPicker } from '@/components/PatientPicker'
 import { toast } from '@/components/toast'
-import { DURATIONS, TIME_SLOTS, useDentists } from './shared'
+import { TIME_SLOTS, endTimeOptions, fmtDuration, toMinutes, useDentists } from './shared'
 
 export interface AppointmentDraft {
   start?: Date
@@ -139,27 +139,42 @@ export function AppointmentFormModal({
           </Select>
         </Field>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_1fr]">
-          <Field label="วันที่" required className="col-span-2 sm:col-span-1" error={inPast ? 'ไม่สามารถนัดย้อนหลังได้' : undefined}>
-            <Input type="date" value={date} min={dayjs().format('YYYY-MM-DD')} onChange={(e) => setDate(e.target.value)} required aria-invalid={inPast} />
-          </Field>
-          <Field label="เวลา" required>
-            <Select value={time} onChange={(e) => setTime(e.target.value)}>
-              {!TIME_SLOTS.includes(time) && <option value={time}>{time}</option>}
+        <Field label="วันที่" required error={inPast ? 'ไม่สามารถนัดย้อนหลังได้' : undefined}>
+          <Input type="date" value={date} min={dayjs().format('YYYY-MM-DD')} onChange={(e) => setDate(e.target.value)} required aria-invalid={inPast} />
+        </Field>
+
+        {/* Start – end, so the booked range reads at a glance */}
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
+            เวลานัด<span className="ml-0.5 text-rose-600">*</span>
+          </legend>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <Select
+              aria-label="เวลาเริ่ม"
+              value={time}
+              onChange={(e) => {
+                // keep the same length when moving the start, but never past closing time
+                const start = toMinutes(e.target.value)
+                setTime(e.target.value)
+                setDuration((d) => Math.min(d, toMinutes('20:00') - start))
+              }}
+            >
+              {!TIME_SLOTS.includes(time) && <option value={time}>{time} น.</option>}
               {TIME_SLOTS.map((t) => (
                 <option key={t} value={t}>{t} น.</option>
               ))}
             </Select>
-          </Field>
-          <Field label="ระยะเวลา">
-            <Select value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-              {!DURATIONS.includes(duration) && <option value={duration}>{duration} นาที</option>}
-              {DURATIONS.map((d) => (
-                <option key={d} value={d}>{d < 60 ? `${d} นาที` : `${d / 60} ชม.`}</option>
+            <span className="text-slate-400" aria-hidden>–</span>
+            <Select aria-label="เวลาสิ้นสุด" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
+              {endTimeOptions(time, duration).map((o) => (
+                <option key={o.minutes} value={o.minutes}>{o.label}</option>
               ))}
             </Select>
-          </Field>
-        </div>
+          </div>
+          <p className="num mt-1 text-sm text-slate-500">
+            {time}–{endAt?.format('HH:mm')} น. · รวม {fmtDuration(duration)}
+          </p>
+        </fieldset>
 
         {/* Live availability */}
         {ready && !conflicts.isLoading && (
