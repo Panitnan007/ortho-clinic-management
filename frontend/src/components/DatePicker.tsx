@@ -182,7 +182,7 @@ export function DatePicker({
           }
         }}
         className={cx(
-          'flex h-10 w-full min-w-0 items-center gap-2 rounded-md border bg-white px-3 text-left text-base text-slate-900 transition-[border-color,box-shadow] duration-150 outline-none',
+          'flex h-10 w-full min-w-0 items-center gap-2 rounded-md border bg-white px-2.5 sm:px-3 text-left text-base text-slate-900 transition-[border-color,box-shadow] duration-150 outline-none',
           'border-slate-300 hover:border-slate-400 focus-visible:border-brand-500 focus-visible:ring-3 focus-visible:ring-brand-500/15',
           'aria-invalid:border-rose-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-600',
           open && 'border-brand-500 ring-3 ring-brand-500/15',
@@ -190,7 +190,6 @@ export function DatePicker({
       >
         <CalendarDays className="size-4 shrink-0 text-slate-400" aria-hidden />
         <span className={cx('num min-w-0 flex-1 truncate', !selected && 'text-slate-500')}>{selected ? selected.format(format) : placeholder}</span>
-        <ChevronDown className={cx('size-4 shrink-0 text-slate-400 transition-transform duration-200', open && 'rotate-180')} aria-hidden />
       </button>
 
       {open &&

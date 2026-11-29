@@ -231,6 +231,7 @@ export class BillingService {
     const balance = await this.patientBilling(p.patientId);
 
     return {
+      id: p.id,
       clinic: CLINIC,
       receiptNo: p.receiptNo,
       paidAt: p.paidAt,

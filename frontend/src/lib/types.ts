@@ -138,3 +138,100 @@ export interface Visit {
   nextAppointment: { id: number; startAt: string; endAt: string; status: AppointmentStatus; reason: string | null; dentist: Dentist } | null
   attachments: { id: number; fileName: string; mimeType: string; size: number; createdAt: string }[]
 }
+
+// ─── Billing ───
+
+export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CARD'
+
+export interface BalanceSummary {
+  billed: number
+  paid: number
+  outstanding: number
+  overdueAmount: number
+  overdueCount: number
+  nextDue: { dueDate: string; amount: number } | null
+}
+
+export interface BillingInstallment {
+  id: number
+  seq: number
+  dueDate: string
+  amount: number
+  paid: number
+  outstanding: number
+  state: InstallmentState
+}
+
+export interface BillingPlan {
+  id: number
+  type: PlanType
+  title: string | null
+  status: PlanStatus
+  totalPrice: number
+  installmentCount: number
+  installments: BillingInstallment[]
+}
+
+export interface Charge {
+  id: number
+  planId: number | null
+  description: string
+  chargeDate: string
+  amount: number
+  paid: number
+}
+
+export interface PaymentRow {
+  id: number
+  receiptNo: string
+  paidAt: string
+  amount: number
+  method: PaymentMethod
+  receivedBy: string | null
+}
+
+export interface PatientBilling {
+  patient: PatientRef & { phone: string }
+  summary: BalanceSummary
+  plans: BillingPlan[]
+  charges: Charge[]
+  payments: PaymentRow[]
+}
+
+export interface OverdueRow {
+  installmentId: number
+  seq: number
+  installmentCount: number
+  planId: number
+  planType: PlanType
+  patient: PatientRef & { phone: string }
+  dueDate: string
+  daysOverdue: number
+  outstanding: number
+}
+
+export interface PaymentListRow {
+  id: number
+  receiptNo: string
+  paidAt: string
+  amount: number
+  method: PaymentMethod
+  note: string | null
+  patient: PatientRef & { phone: string }
+  receivedBy: { fullName: string } | null
+}
+
+export interface Receipt {
+  id: number
+  clinic: { name: string; address: string; phone: string; taxId: string }
+  receiptNo: string
+  paidAt: string
+  patient: PatientRef & { phone: string; address: string | null }
+  method: PaymentMethod
+  methodLabel: string
+  receivedBy: string | null
+  note: string | null
+  items: { description: string; dueDate: string; amount: number }[]
+  total: number
+  outstandingAfter: number
+}

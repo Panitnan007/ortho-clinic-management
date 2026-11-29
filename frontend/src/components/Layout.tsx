@@ -132,7 +132,7 @@ export function Layout() {
   return (
     <div className="flex min-h-screen">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-slate-200 bg-white lg:block dark:border-slate-800 dark:bg-slate-900">{sidebar}</aside>
+      <aside className="sticky top-0 hidden h-screen w-64 print:!hidden shrink-0 border-r border-slate-200 bg-white lg:block dark:border-slate-800 dark:bg-slate-900">{sidebar}</aside>
 
       {/* Mobile drawer */}
       {drawer.mounted && (
@@ -149,13 +149,13 @@ export function Layout() {
 
       <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         {/* Mobile top bar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-3 lg:hidden dark:border-slate-800 dark:bg-slate-900">
+        <header className="sticky top-0 z-30 flex h-14 print:hidden items-center gap-3 border-b border-slate-200 bg-white px-3 lg:hidden dark:border-slate-800 dark:bg-slate-900">
           <button className="rounded-md p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => setMobileOpen(true)} aria-label="เปิดเมนู">
             <Menu className="size-5" />
           </button>
           <Brand />
         </header>
-        <main className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-5 sm:px-8 sm:py-7">
+        <main className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-5 sm:px-8 sm:py-7 print:max-w-none print:p-0">
           {/* Re-keyed per route so each page fades in */}
           <div key={pathname} className="animate-page-in">
             <Outlet />
