@@ -52,15 +52,18 @@ export function WeekBoard({
                 onClick={() => onPickDay(d)}
                 title="ดูรายวัน"
                 className={cx(
-                  'flex items-baseline justify-between gap-2 border-b border-slate-200 px-3 py-2.5 text-left transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50',
+                  'block min-w-0 border-b border-slate-200 px-3 py-2 text-left transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50',
                   isSelected && 'shadow-[inset_0_-2px_0] shadow-brand-600 dark:shadow-brand-400',
                 )}
               >
-                <span className={cx('num font-semibold', isToday ? 'text-brand-700 dark:text-brand-300' : 'text-slate-800 dark:text-slate-100')}>
+                {/* Two short lines, never wrapping mid-word in a narrow column */}
+                <span className={cx('num block truncate font-semibold whitespace-nowrap', isToday ? 'text-brand-700 dark:text-brand-300' : 'text-slate-800 dark:text-slate-100')}>
                   {d.format('ddd D')}
-                  {isToday && <span className="ml-1.5 rounded bg-brand-600 px-1.5 py-0.5 text-xs font-medium text-white dark:bg-brand-500">วันนี้</span>}
                 </span>
-                <span className="num text-sm text-slate-500">{items.length ? `${items.length} คิว` : closed ? 'ปิด' : ''}</span>
+                <span className="num flex items-center gap-1.5 text-sm whitespace-nowrap text-slate-500">
+                  {isToday && <span className="rounded bg-brand-600 px-1.5 text-xs leading-5 font-medium text-white dark:bg-brand-500">วันนี้</span>}
+                  {items.length ? `${items.length} คิว` : closed ? 'ปิด' : 'ว่าง'}
+                </span>
               </button>
 
               <ol className="flex flex-1 flex-col gap-1.5 p-1.5">
