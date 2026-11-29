@@ -128,6 +128,30 @@ npm run dev
 
 ---
 
+## ภาพหน้าจอ
+
+ทั้งหมดอยู่ใน [`docs/screenshots`](docs/screenshots) — ข้อมูลจาก seed
+
+| | |
+|---|---|
+| ![แดชบอร์ด](docs/screenshots/02-dashboard.png) แดชบอร์ด | ![ตารางนัดรายวัน](docs/screenshots/03-appointments-day.png) ตารางนัดรายวัน |
+| ![ทั้งสัปดาห์](docs/screenshots/04-appointments-week.png) ทั้งสัปดาห์ | ![ทั้งเดือน](docs/screenshots/05-appointments-month.png) ทั้งเดือน (สีตามความแน่นของคิว) |
+| ![นัดหมายใหม่](docs/screenshots/06-appointment-form.png) นัดหมายใหม่ + เวลาว่างของหมอ | ![คนไข้](docs/screenshots/07-patients.png) รายชื่อคนไข้ |
+| ![ประวัติคนไข้](docs/screenshots/08-patient-calendar.png) ประวัติคนไข้ — ปฏิทินนัด | ![การเงินคนไข้](docs/screenshots/09-patient-billing.png) ประวัติคนไข้ — การเงิน |
+| ![แผนการรักษา](docs/screenshots/10-plans.png) แผนการรักษา | ![รายละเอียดแผน](docs/screenshots/11-plan-detail.png) ตารางผ่อน + บันทึกการรักษา |
+| ![สร้างแผน](docs/screenshots/12-plan-form.png) สร้างแผน — คำนวณงวดทันที | ![บันทึกการรักษา](docs/screenshots/13-visit-form.png) บันทึกการรักษา |
+| ![รับชำระเงิน](docs/screenshots/14-billing.png) รับชำระเงิน | ![ฟอร์มรับชำระ](docs/screenshots/15-payment.png) ดูก่อนว่ายอดจะตัดงวดไหน |
+| ![ใบเสร็จ](docs/screenshots/16-receipt.png) ใบเสร็จ A5 | ![ผู้ใช้](docs/screenshots/17-users.png) จัดการผู้ใช้ |
+| ![โหมดมืด](docs/screenshots/18-dark-dashboard.png) โหมดมืด | ![Swagger](docs/screenshots/23-swagger.png) API docs |
+
+**มือถือ**
+
+| | | |
+|---|---|---|
+| ![](docs/screenshots/20-phone-dashboard.png) | ![](docs/screenshots/21-phone-agenda.png) | ![](docs/screenshots/22-phone-patient.png) |
+
+---
+
 ## เอกสาร
 
 - **API docs (Swagger):** http://localhost:3000/api/docs กด *Authorize* แล้วใส่ token ที่ได้จาก `POST /api/auth/login`
