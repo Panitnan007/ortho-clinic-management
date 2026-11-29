@@ -237,6 +237,7 @@ export function Select({
             aria-activedescendant={`${listId}-${active}`}
             onKeyDown={onListKey}
             style={{
+              outline: 'none', // the global :focus-visible ring is unlayered and would beat outline-none
               position: 'fixed',
               left: pos.left,
               width: pos.width,

@@ -6,6 +6,7 @@ import type { PatientRef, PlanType, SchedulePreview, TreatmentPlan } from '@/lib
 import { useAuth } from '@/auth/AuthContext'
 import { Alert, Button, Field, Input, Modal, Textarea, cx } from '@/components/ui'
 import { Select } from '@/components/Select'
+import { DatePicker } from '@/components/DatePicker'
 import { PatientPicker } from '@/components/PatientPicker'
 import { toast } from '@/components/toast'
 import { useDentists } from '../appointments/shared'
@@ -203,7 +204,7 @@ export function PlanFormModal({
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="วันเริ่มรักษา" required>
-            <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
+            <DatePicker value={startDate} onChange={setStartDate} closedSundays aria-label="วันเริ่มรักษา" />
           </Field>
           <Field label="ระยะเวลา (เดือน)" required>
             <Input inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value.replace(/\D/g, ''))} className="num" />

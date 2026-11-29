@@ -1,7 +1,8 @@
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { dayjs, fmtTime } from '@/lib/format'
-import { Alert, Field, Input } from '@/components/ui'
+import { Alert, Field } from '@/components/ui'
 import { Select } from '@/components/Select'
+import { DatePicker } from '@/components/DatePicker'
 import { CLINIC_HOURS, TIME_SLOTS, endTimeOptions, fmtDuration, toMinutes, useAvailability } from './shared'
 
 /** A bookable slot as the form edits it: calendar date, start "HH:mm", length in minutes. */
@@ -41,7 +42,7 @@ export function SlotFields({
   return (
     <>
       <Field label="วันที่" required error={inPast ? 'ไม่สามารถนัดย้อนหลังได้' : undefined}>
-        <Input type="date" value={slot.date} min={dayjs().format('YYYY-MM-DD')} onChange={(e) => onChange({ ...slot, date: e.target.value })} required aria-invalid={inPast} />
+        <DatePicker value={slot.date} min={dayjs().format('YYYY-MM-DD')} onChange={(date) => onChange({ ...slot, date })} format="dddd D MMMM BBBB" closedSundays aria-label="วันที่นัด" aria-invalid={inPast} />
       </Field>
 
       {/* Start – end, so the booked range reads at a glance */}

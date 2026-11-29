@@ -8,6 +8,7 @@ import { dayjs } from '@/lib/format'
 import type { Patient } from '@/lib/types'
 import { Alert, Button, Field, Input, Modal, Textarea } from '@/components/ui'
 import { Select } from '@/components/Select'
+import { DatePicker } from '@/components/DatePicker'
 
 const schema = z.object({
   firstName: z.string().trim().min(1, 'กรุณากรอกชื่อ'),
@@ -90,7 +91,13 @@ export function PatientFormModal({ open, onClose, patient, onSaved }: { open: bo
           <Input {...register('nickname')} />
         </Field>
         <Field label="วันเกิด" required error={errors.birthDate?.message}>
-          <Input type="date" {...register('birthDate')} aria-invalid={!!errors.birthDate} />
+          <Controller
+            name="birthDate"
+            control={control}
+            render={({ field }) => (
+              <DatePicker name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} max={dayjs().format('YYYY-MM-DD')} format="D MMMM BBBB" placeholder="เลือกวันเกิด" emptyView="years" aria-label="วันเกิด" aria-invalid={!!errors.birthDate} />
+            )}
+          />
         </Field>
         <Field label="เพศ">
           <Controller
