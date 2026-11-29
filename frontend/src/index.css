@@ -93,6 +93,9 @@ body {
 
 /* ─── Mobile Safari fixes ─── */
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+/* Page scrolls with wheel / touch / keys but without a visible bar (kept off-screen as the user asked) */
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
 
 /* iOS gives date inputs an intrinsic min-width that overflows narrow screens */
 input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; display: block; }
