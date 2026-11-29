@@ -1,6 +1,9 @@
 import 'dotenv/config';
 import { PasswordHasher } from '@nestjs/authentication';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { addMonths, buildSchedule, fromSatang, type Satang } from '../src/billing/installments.js';
+import { allocatePayment, type DueItem } from '../src/billing/ledger.js';
+import { dateOnly, satangOf } from '../src/common/money.js';
 
 const prisma = new PrismaClient();
 const hasher = new PasswordHasher();
@@ -114,10 +117,213 @@ async function seedAppointments() {
   console.log(`Seeded ${n} appointments`);
 }
 
+// ─── Treatment plans, payments and visits: one patient per typical situation ───
+
+type Method = 'CASH' | 'TRANSFER' | 'CARD';
+
+/** Receipt numbers follow CounterService.nextReceiptNo, so later receipts from the API continue the sequence. */
+async function nextReceiptNo(date: Date): Promise<string> {
+  const yy = String((date.getFullYear() + 543) % 100).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const key = `RC${yy}${mm}`;
+  const row = await prisma.counter.upsert({ where: { key }, create: { key, value: 1 }, update: { value: { increment: 1 } } });
+  return `${key}-${String(row.value).padStart(5, '0')}`;
+}
+
+/** Same allocation as BillingService.createPayment: oldest debt first. */
+async function pay(patientId: number, amount: Satang, date: string, method: Method, receivedById: number, note?: string) {
+  const [installments, charges] = await Promise.all([
+    prisma.installment.findMany({ where: { plan: { patientId, status: { not: 'CANCELLED' } } } }),
+    prisma.charge.findMany({ where: { patientId } }),
+  ]);
+  const dues: DueItem[] = [
+    ...installments.map((i) => ({ kind: 'INSTALLMENT' as const, id: i.id, dueDate: dateOnly(i.dueDate), order: i.seq, outstanding: satangOf(i.amount) - satangOf(i.paidAmount) })),
+    ...charges.map((c) => ({ kind: 'CHARGE' as const, id: c.id, dueDate: dateOnly(c.chargeDate), order: c.id, outstanding: satangOf(c.amount) - satangOf(c.paidAmount) })),
+  ];
+  const { allocations } = allocatePayment(amount, dues);
+  for (const a of allocations) {
+    const data = { paidAmount: { increment: fromSatang(a.amount) } };
+    if (a.kind === 'INSTALLMENT') await prisma.installment.update({ where: { id: a.id }, data });
+    else await prisma.charge.update({ where: { id: a.id }, data });
+  }
+  const paidAt = at(date, '11:30');
+  await prisma.payment.create({
+    data: {
+      receiptNo: await nextReceiptNo(paidAt),
+      patientId,
+      amount: fromSatang(amount),
+      method,
+      paidAt,
+      note,
+      receivedById,
+      allocations: {
+        create: allocations.map((a) => ({
+          installmentId: a.kind === 'INSTALLMENT' ? a.id : null,
+          chargeId: a.kind === 'CHARGE' ? a.id : null,
+          amount: fromSatang(a.amount),
+        })),
+      },
+    },
+  });
+}
+
+interface PlanSeed {
+  patient: number; // index into PATIENTS
+  dentist: 'dentist1' | 'dentist2';
+  type: 'METAL' | 'CLEAR' | 'RETAINER';
+  title: string;
+  total: number;
+  down: number;
+  count: number;
+  monthsAgo: number;
+  estimatedMonths: number;
+  status: 'IN_TREATMENT' | 'RETAINER' | 'COMPLETED' | 'CANCELLED';
+  /** How many scheduled items (down payment first) were paid on time */
+  paidItems: number;
+  /** Extra amount paid towards the next item — a partial payment */
+  partial?: number;
+  method: Method;
+  /** Visit time of day, distinct per dentist so seeded visits never collide */
+  time: string;
+  /** Monthly visits stop this many months after the start (default: up to last month) */
+  visitMonths?: number;
+  procedures: (month: number, last: boolean) => string;
+  notes?: (month: number) => string | undefined;
+  charges?: { description: string; amount: number; monthsAfterStart: number; paid: boolean }[];
+}
+
+const metalProcedures = (m: number) =>
+  m === 0 ? 'ติดเครื่องมือจัดฟัน, ขูดหินปูน' : m % 3 === 0 ? 'ปรับลวด, เปลี่ยนยางดึงฟัน' : m % 2 ? 'ปรับลวด, เปลี่ยนยางสี' : 'ปรับลวด, ตรวจความคืบหน้า';
+
+const PLANS: PlanSeed[] = [
+  {
+    // On schedule, nothing owed
+    patient: 0, dentist: 'dentist1', type: 'METAL', title: 'ฟันซ้อนเก บน-ล่าง', total: 45000, down: 5000, count: 18,
+    monthsAgo: 8, estimatedMonths: 20, status: 'IN_TREATMENT', paidItems: 9, method: 'TRANSFER', time: '09:00',
+    procedures: metalProcedures,
+    notes: (m) => (m === 0 ? 'แพ้ Penicillin — หลีกเลี่ยงยากลุ่มนี้' : m === 4 ? 'ฟันหน้าเรียงตัวดีขึ้น แนะนำแปรงซอกฟันด้วยแปรงกระจุก' : undefined),
+  },
+  {
+    // Two months overdue
+    patient: 1, dentist: 'dentist2', type: 'CLEAR', title: 'Invisalign ฟันห่าง', total: 120000, down: 20000, count: 24,
+    monthsAgo: 5, estimatedMonths: 18, status: 'IN_TREATMENT', paidItems: 3, method: 'CARD', time: '09:30',
+    procedures: (m) => (m === 0 ? 'พิมพ์ปาก, สแกนฟัน 3 มิติ' : m === 1 ? 'เปลี่ยนชุดอุปกรณ์จัดฟันใส, ติดปุ่มยึด' : 'เปลี่ยนชุดอุปกรณ์จัดฟันใส, ตรวจความคืบหน้า'),
+    notes: (m) => (m === 3 ? 'คนไข้ใส่ aligner ไม่ถึง 22 ชม./วัน ฟันยังไม่เข้าที่ ย้ำให้ใส่ตลอด' : undefined),
+  },
+  {
+    // Braces off, wearing retainers, fully paid
+    patient: 2, dentist: 'dentist1', type: 'METAL', title: 'ฟันยื่น ถอนฟันกรามน้อย 4 ซี่', total: 52000, down: 10000, count: 20,
+    monthsAgo: 23, estimatedMonths: 22, status: 'RETAINER', paidItems: 21, method: 'TRANSFER', time: '12:00', visitMonths: 22,
+    procedures: (m, last) => (last ? 'ถอดเครื่องมือ, ใส่รีเทนเนอร์' : m === 1 ? 'ถอนฟัน, ปรับลวด' : metalProcedures(m)),
+    notes: (m) => (m === 22 ? 'ให้ใส่รีเทนเนอร์ตลอดเวลา 6 เดือนแรก จากนั้นใส่เฉพาะกลางคืน' : undefined),
+    charges: [{ description: 'รีเทนเนอร์ใส บน-ล่าง', amount: 4500, monthsAfterStart: 22, paid: true }],
+  },
+  {
+    // Just started; part of the first installment paid, extra charge unpaid
+    patient: 3, dentist: 'dentist2', type: 'METAL', title: 'ฟันล่างซ้อน', total: 38000, down: 8000, count: 12,
+    monthsAgo: 2, estimatedMonths: 14, status: 'IN_TREATMENT', paidItems: 1, partial: 1500, method: 'CASH', time: '16:00',
+    procedures: (m) => (m === 0 ? 'ติดเครื่องมือจัดฟัน' : 'ปรับลวด, เปลี่ยนยางสี'),
+    notes: (m) => (m === 0 ? 'แพ้ Aspirin และ Ibuprofen — ให้ Paracetamol แทน' : undefined),
+    charges: [{ description: 'ถอนฟันน้ำนมค้าง ซี่ 75', amount: 1500, monthsAfterStart: 1, paid: false }],
+  },
+  {
+    // Retainer-only plan, paid in full and finished
+    patient: 4, dentist: 'dentist2', type: 'RETAINER', title: 'รีเทนเนอร์ใสทดแทนของเดิม', total: 6000, down: 6000, count: 0,
+    monthsAgo: 14, estimatedMonths: 3, status: 'COMPLETED', paidItems: 1, method: 'CASH', time: '12:30', visitMonths: 3,
+    procedures: (m) => (m === 0 ? 'พิมพ์ปาก' : m === 1 ? 'ใส่รีเทนเนอร์' : 'ตรวจความคืบหน้า'),
+  },
+];
+
+/** Sundays are closed: move to Monday */
+const openDay = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() === 0 ? addMonthsDays(date, 1) : date);
+function addMonthsDays(date: string, days: number) {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+async function seedPlans() {
+  if ((await prisma.treatmentPlan.count()) > 0) return;
+  const users = Object.fromEntries((await prisma.user.findMany()).map((u) => [u.username, u.id]));
+  const patients = await prisma.patient.findMany({ where: { hn: { in: PATIENTS.map((_, i) => `HN${String(i + 1).padStart(6, '0')}`) } }, orderBy: { id: 'asc' } });
+  const today = bangkokDate(0);
+  // Visits stay clear of the -6..+6 day window that seedAppointments fills
+  const visitLimit = bangkokDate(-8);
+
+  for (const s of PLANS) {
+    const patient = patients[s.patient];
+    if (!patient) continue;
+    const dentistId = users[s.dentist];
+    const startDate = openDay(addMonths(today, -s.monthsAgo));
+    const schedule = buildSchedule({ totalPrice: s.total * 100, downPayment: s.down * 100, installmentCount: s.count, startDate });
+
+    const plan = await prisma.treatmentPlan.create({
+      data: {
+        patientId: patient.id,
+        dentistId,
+        type: s.type,
+        title: s.title,
+        totalPrice: s.total,
+        downPayment: s.down,
+        installmentCount: s.count,
+        startDate: new Date(startDate),
+        estimatedMonths: s.estimatedMonths,
+        installments: { create: schedule.map((i) => ({ seq: i.seq, dueDate: new Date(i.dueDate), amount: fromSatang(i.amount) })) },
+      },
+    });
+
+    // Monthly visits, each with the ARRIVED appointment it was recorded against
+    const lastMonth = s.visitMonths ?? s.monthsAgo;
+    for (let m = 0; m <= lastMonth; m++) {
+      const date = openDay(addMonths(startDate, m));
+      if (date > visitLimit) break;
+      const startAt = at(date, s.time);
+      const appointment = await prisma.appointment.create({
+        data: { patientId: patient.id, dentistId, startAt, endAt: addMin(startAt, 30), status: 'ARRIVED', reason: m === 0 ? 'เริ่มการรักษา' : 'ติดตามการรักษา', createdById: users.staff },
+      });
+      await prisma.visit.create({
+        data: {
+          patientId: patient.id,
+          planId: plan.id,
+          dentistId,
+          appointmentId: appointment.id,
+          visitDate: startAt,
+          procedures: s.procedures(m, m === lastMonth && s.visitMonths !== undefined),
+          notes: s.notes?.(m),
+        },
+      });
+    }
+
+    // Charges are created before payments so FIFO allocation sees them on their date
+    for (const c of s.charges ?? []) {
+      const chargeDate = openDay(addMonths(startDate, c.monthsAfterStart));
+      await prisma.charge.create({
+        data: { patientId: patient.id, planId: plan.id, description: c.description, amount: c.amount, chargeDate: new Date(chargeDate), createdById: users.staff },
+      });
+    }
+
+    // Payments on each due date, in order (paid charges on their own date)
+    const events: { date: string; amount: Satang; note?: string }[] = schedule
+      .slice(0, s.paidItems)
+      .filter((i) => i.dueDate <= today)
+      .map((i) => ({ date: i.dueDate, amount: i.amount, note: i.seq === 0 ? 'เงินดาวน์' : undefined }));
+    for (const c of s.charges ?? []) {
+      if (c.paid) events.push({ date: openDay(addMonths(startDate, c.monthsAfterStart)), amount: c.amount * 100, note: c.description });
+    }
+    if (s.partial) events.push({ date: schedule[s.paidItems].dueDate, amount: s.partial * 100, note: 'ชำระบางส่วน' });
+    events.sort((a, b) => a.date.localeCompare(b.date));
+    for (const e of events) await pay(patient.id, e.amount, e.date, s.method, users.staff, e.note);
+
+    if (s.status !== 'IN_TREATMENT') await prisma.treatmentPlan.update({ where: { id: plan.id }, data: { status: s.status } });
+  }
+  console.log(`Seeded ${PLANS.length} treatment plans`);
+}
+
 async function main() {
   await seedUsers();
   await seedPatients();
   await seedAppointments();
+  await seedPlans();
   console.log('Seed complete');
 }
 
