@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import FullCalendar from '@fullcalendar/react'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import interactionPlugin from '@fullcalendar/interaction'
@@ -15,20 +15,34 @@ import { Button, Card, PageHeader, Select, Status, cx } from '@/components/ui'
 import { toast } from '@/components/toast'
 import { AppointmentFormModal, type AppointmentDraft } from './AppointmentFormModal'
 import { AppointmentDetailModal } from './AppointmentDetailModal'
+import { DayAgenda, WeekStrip, startOfWeek } from './DayAgenda'
 import { CLINIC_HOURS, statusEventClass, statusTone, useDentists } from './shared'
 
-type View = 'timeGridDay' | 'timeGridWeek'
-const isPhone = () => window.matchMedia('(max-width: 639px)').matches
-const LEGEND: AppointmentStatus[] = ['PENDING', 'CONFIRMED', 'ARRIVED', 'NO_SHOW', 'CANCELLED']
+type View = 'day' | 'week'
+const LEGEND: AppointmentStatus[] = ['PENDING', 'CONFIRMED', 'ARRIVED', 'NO_SHOW']
+
+function useIsPhone() {
+  const query = '(max-width: 639px)'
+  const [phone, setPhone] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const on = () => setPhone(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return phone
+}
 
 export function AppointmentsPage() {
   const { user, can } = useAuth()
   const qc = useQueryClient()
   const calRef = useRef<FullCalendar>(null)
   const { data: dentists = [] } = useDentists()
+  const phone = useIsPhone()
 
-  const [view, setView] = useState<View>(() => (isPhone() ? 'timeGridDay' : 'timeGridWeek'))
-  const [range, setRange] = useState<{ start: Date; end: Date } | null>(null)
+  // The selected day drives everything: the week strip, the day list and the week grid
+  const [day, setDay] = useState(() => dayjs().startOf('day'))
+  const [view, setView] = useState<View>('day')
   // Dentists land on their own schedule; everyone else sees the whole clinic
   const [dentistId, setDentistId] = useState<number | ''>(user?.role === 'DENTIST' ? user.id : '')
   const [showCancelled, setShowCancelled] = useState(false)
@@ -36,21 +50,40 @@ export function AppointmentsPage() {
   const [rescheduling, setRescheduling] = useState<Appointment | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
+  const effectiveView: View = phone ? 'day' : view
+  const weekStart = startOfWeek(day)
+  const weekEnd = weekStart.add(7, 'day')
+
+  // One request per week serves the strip's dots, the day list and the grid
   const { data: appointments = [], isFetching } = useQuery({
-    queryKey: ['appointments', range?.start.toISOString(), range?.end.toISOString(), dentistId],
+    queryKey: ['appointments', weekStart.toISOString(), dentistId],
     queryFn: () =>
       api
         .get<Appointment[]>('/appointments', {
-          params: { from: range!.start.toISOString(), to: range!.end.toISOString(), dentistId: dentistId || undefined },
+          params: { from: weekStart.toISOString(), to: weekEnd.toISOString(), dentistId: dentistId || undefined },
         })
         .then((r) => r.data),
-    enabled: !!range,
     placeholderData: (prev) => prev,
   })
 
   const visible = useMemo(() => appointments.filter((a) => showCancelled || a.status !== 'CANCELLED'), [appointments, showCancelled])
+  const counts = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const a of appointments) {
+      if (a.status === 'CANCELLED') continue
+      const k = dayjs(a.startAt).format('YYYY-MM-DD')
+      m.set(k, (m.get(k) ?? 0) + 1)
+    }
+    return m
+  }, [appointments])
+  const dayItems = useMemo(() => visible.filter((a) => dayjs(a.startAt).isSame(day, 'day')), [visible, day])
   const selected = appointments.find((a) => a.id === selectedId) ?? null
   const manage = can('ADMIN', 'STAFF')
+
+  // Keep the week grid on the selected week
+  useEffect(() => {
+    calRef.current?.getApi().gotoDate(day.toDate())
+  }, [day, effectiveView])
 
   const events = useMemo(
     () =>
@@ -65,14 +98,7 @@ export function AppointmentsPage() {
     [visible, manage],
   )
 
-  const title = range
-    ? view === 'timeGridDay'
-      ? dayjs(range.start).format('ddd D MMM BBBB')
-      : `${dayjs(range.start).format('D MMM')} – ${dayjs(range.end).subtract(1, 'day').format('D MMM BBBB')}`
-    : ''
-  const api_ = () => calRef.current?.getApi()
-
-  /** Drag or resize on the calendar = reschedule. The server re-checks overlaps; on error the event snaps back. */
+  /** Drag or resize on the grid = reschedule. The server re-checks overlaps; on error the event snaps back. */
   async function onMove(info: EventDropArg | EventResizeDoneArg) {
     const a = info.event.extendedProps.appointment as Appointment
     try {
@@ -85,11 +111,15 @@ export function AppointmentsPage() {
     }
   }
 
+  const sameMonth = weekStart.month() === weekEnd.subtract(1, 'day').month()
+  const monthLabel = sameMonth
+    ? weekStart.format('MMMM BBBB')
+    : `${weekStart.format('MMM')} – ${weekEnd.subtract(1, 'day').format('MMM BBBB')}`
+
   return (
     <>
       <PageHeader
         title="ตารางนัดหมาย"
-        meta={<span className="num">{visible.length} นัด</span>}
         actions={
           <Button onClick={() => setDraft({ dentistId: dentistId || undefined })}>
             <Plus className="size-4" /> นัดหมายใหม่
@@ -98,100 +128,121 @@ export function AppointmentsPage() {
       />
 
       <Card className="overflow-hidden">
-        {/* Toolbar */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
+        {/* Month + week navigation, view switch, dentist filter */}
+        <div className="space-y-3 border-b border-slate-200 p-3 sm:p-4 dark:border-slate-800">
+          {/* ‹ month › on one line, like a phone date picker; "today" sits at the end */}
           <div className="flex items-center gap-1">
-            <Button variant="secondary" className="h-9 px-2" onClick={() => api_()?.prev()} aria-label="ก่อนหน้า">
-              <ChevronLeft className="size-4" />
+            <Button variant="ghost" className="h-9 shrink-0 px-2" onClick={() => setDay(day.subtract(7, 'day'))} aria-label="สัปดาห์ก่อน">
+              <ChevronLeft className="size-5" />
             </Button>
-            <Button variant="secondary" className="h-9" onClick={() => api_()?.today()}>วันนี้</Button>
-            <Button variant="secondary" className="h-9 px-2" onClick={() => api_()?.next()} aria-label="ถัดไป">
-              <ChevronRight className="size-4" />
+            <h2 className={cx('num min-w-0 flex-1 truncate text-center text-lg font-semibold transition-opacity sm:flex-none sm:px-2', isFetching && 'opacity-60')}>{monthLabel}</h2>
+            <Button variant="ghost" className="h-9 shrink-0 px-2" onClick={() => setDay(day.add(7, 'day'))} aria-label="สัปดาห์ถัดไป">
+              <ChevronRight className="size-5" />
             </Button>
+            <Button variant="secondary" className="ml-1 h-8 shrink-0 px-3 text-sm sm:ml-auto" onClick={() => setDay(dayjs().startOf('day'))}>วันนี้</Button>
           </div>
-          <h2 className={cx('num min-w-0 flex-1 truncate px-1 text-lg font-semibold transition-opacity', isFetching && 'opacity-60')}>{title}</h2>
 
-          <div className="flex w-full items-center gap-2 sm:w-auto">
-            <div role="tablist" className="flex rounded-md border border-slate-300 p-0.5 dark:border-slate-700">
-              {(['timeGridDay', 'timeGridWeek'] as View[]).map((v) => (
-                <button
-                  key={v}
-                  role="tab"
-                  aria-selected={view === v}
-                  onClick={() => {
-                    setView(v)
-                    api_()?.changeView(v)
-                  }}
-                  className={cx(
-                    'rounded px-3 py-1 text-sm font-medium transition-colors',
-                    view === v ? 'bg-brand-600 text-white dark:bg-brand-500' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
-                  )}
-                >
-                  {v === 'timeGridDay' ? 'วัน' : 'สัปดาห์'}
-                </button>
-              ))}
-            </div>
+          <WeekStrip selected={day} counts={counts} onSelect={setDay} />
+
+          <div className="flex flex-wrap items-center gap-2">
+            {!phone && (
+              <div role="tablist" aria-label="มุมมอง" className="flex rounded-md border border-slate-300 p-0.5 dark:border-slate-700">
+                {(['day', 'week'] as View[]).map((v) => (
+                  <button
+                    key={v}
+                    role="tab"
+                    aria-selected={view === v}
+                    onClick={() => setView(v)}
+                    className={cx(
+                      'rounded px-3 py-1 text-sm font-medium transition-colors',
+                      view === v ? 'bg-brand-600 text-white dark:bg-brand-500' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
+                    )}
+                  >
+                    {v === 'day' ? 'รายวัน' : 'ตารางสัปดาห์'}
+                  </button>
+                ))}
+              </div>
+            )}
             <Select value={dentistId} onChange={(e) => setDentistId(e.target.value ? Number(e.target.value) : '')} className="h-9 min-w-0 flex-1 sm:w-56 sm:flex-none" aria-label="กรองตามทันตแพทย์">
               <option value="">ทันตแพทย์ทุกคน</option>
               {dentists.map((d) => (
                 <option key={d.id} value={d.id}>{d.fullName}</option>
               ))}
             </Select>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-slate-600 sm:ml-auto dark:text-slate-400">
+              <input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} className="size-4 accent-brand-600" />
+              แสดงนัดที่ยกเลิก
+            </label>
           </div>
         </div>
 
-        {/* Legend */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
-          {LEGEND.filter((s) => s !== 'CANCELLED').map((s) => (
-            <Status key={s} tone={statusTone[s]}>{appointmentStatusLabel[s]}</Status>
-          ))}
-          <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400">
-            <input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} className="size-4 accent-brand-600" />
-            แสดงนัดที่ยกเลิก
-          </label>
-        </div>
-
-        <div className="ortho-calendar">
-          <FullCalendar
-            ref={calRef}
-            plugins={[timeGridPlugin, interactionPlugin]}
-            initialView={view}
-            locale={thLocale}
-            headerToolbar={false}
-            allDaySlot={false}
-            slotMinTime={CLINIC_HOURS.start}
-            slotMaxTime={CLINIC_HOURS.end}
-            slotDuration="00:15:00"
-            slotLabelInterval="01:00"
-            slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
-            dayHeaderContent={(arg) => (
-              <span className={cx('num', arg.isToday && 'font-semibold text-brand-700 dark:text-brand-300')}>
-                {dayjs(arg.date).format(view === 'timeGridDay' ? 'dddd D MMM' : 'ddd D')}
-              </span>
-            )}
-            businessHours={{ daysOfWeek: [1, 2, 3, 4, 5, 6], startTime: '09:00', endTime: '19:00' }}
-            nowIndicator
-            height="auto"
-            expandRows
-            stickyHeaderDates
-            scrollTime={dayjs().format('HH:00')}
-            events={events}
-            datesSet={(info) => setRange({ start: info.start, end: info.end })}
-            selectable
-            selectMirror
-            selectAllow={(sel) => sel.start >= new Date()}
-            select={(sel) => {
-              setDraft({ start: sel.start, end: sel.end, dentistId: dentistId || undefined })
-              sel.view.calendar.unselect()
-            }}
-            eventClick={(info) => setSelectedId(Number(info.event.id))}
-            eventDrop={onMove}
-            eventResize={onMove}
-            eventAllow={(span) => span.start >= new Date()}
-            eventContent={(arg) => <EventChip arg={arg} showDentist={!dentistId} />}
-            eventClassNames="ortho-event"
-          />
-        </div>
+        {effectiveView === 'day' ? (
+          <div className="p-3 sm:p-5">
+            <DayAgenda
+              day={day}
+              appointments={dayItems}
+              showDentist={!dentistId}
+              onOpen={(a) => setSelectedId(a.id)}
+              onAdd={(start) => setDraft({ start, end: dayjs(start).add(30, 'minute').toDate(), dentistId: dentistId || undefined })}
+            />
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
+              {LEGEND.map((s) => (
+                <Status key={s} tone={statusTone[s]}>{appointmentStatusLabel[s]}</Status>
+              ))}
+            </div>
+            <div className="ortho-calendar">
+              <FullCalendar
+                ref={calRef}
+                plugins={[timeGridPlugin, interactionPlugin]}
+                initialView="timeGridWeek"
+                initialDate={day.toDate()}
+                firstDay={1}
+                locale={thLocale}
+                headerToolbar={false}
+                allDaySlot={false}
+                slotMinTime={CLINIC_HOURS.start}
+                slotMaxTime={CLINIC_HOURS.end}
+                slotDuration="00:15:00"
+                slotLabelInterval="01:00"
+                slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
+                dayHeaderContent={(arg) => (
+                  <button
+                    onClick={() => {
+                      setDay(dayjs(arg.date).startOf('day'))
+                      setView('day')
+                    }}
+                    className={cx('num rounded px-1.5 hover:bg-slate-100 dark:hover:bg-slate-800', arg.isToday && 'font-semibold text-brand-700 dark:text-brand-300')}
+                    title="ดูรายวัน"
+                  >
+                    {dayjs(arg.date).format('ddd D')}
+                  </button>
+                )}
+                businessHours={{ daysOfWeek: [1, 2, 3, 4, 5, 6], startTime: '09:00', endTime: '19:00' }}
+                nowIndicator
+                height="auto"
+                expandRows
+                stickyHeaderDates
+                events={events}
+                selectable
+                selectMirror
+                selectAllow={(sel) => sel.start >= new Date()}
+                select={(sel) => {
+                  setDraft({ start: sel.start, end: sel.end, dentistId: dentistId || undefined })
+                  sel.view.calendar.unselect()
+                }}
+                eventClick={(info) => setSelectedId(Number(info.event.id))}
+                eventDrop={onMove}
+                eventResize={onMove}
+                eventAllow={(span) => span.start >= new Date()}
+                eventContent={(arg) => <EventChip arg={arg} showDentist={!dentistId} />}
+                eventClassNames="ortho-event"
+              />
+            </div>
+          </>
+        )}
       </Card>
 
       <AppointmentFormModal open={!!draft} draft={draft ?? undefined} onClose={() => setDraft(null)} />
