@@ -25,6 +25,16 @@ export const installmentStateTone: Record<InstallmentState, 'green' | 'amber' | 
   WAIVED: 'gray',
 }
 
+/**
+ * Label + colour for an installment row. Due today is "UPCOMING" to the server (not late yet),
+ * but the front desk needs to see it is payable now.
+ */
+export function installmentBadge(i: { state: InstallmentState; dueDate: string }, today: string) {
+  if (i.state === 'UPCOMING' && i.dueDate === today) return { label: 'ครบกำหนด', tone: 'amber' as const }
+  if (i.state === 'PARTIAL' && i.dueDate === today) return { label: 'ชำระบางส่วน', tone: 'amber' as const }
+  return { label: installmentStateLabel[i.state], tone: installmentStateTone[i.state] }
+}
+
 export const installmentLabel = (seq: number, count?: number) => (seq === 0 ? 'เงินดาวน์' : count ? `งวดที่ ${seq}/${count}` : `งวดที่ ${seq}`)
 
 export function usePlan(id: number) {

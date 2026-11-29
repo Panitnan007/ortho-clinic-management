@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, ClipboardPlus } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ClipboardPlus, Wallet } from 'lucide-react'
 import { api, errorMessage } from '@/lib/api'
-import { downPercent, fmtDate, fmtMoney, planStatusLabel, planTypeLabel } from '@/lib/format'
+import { dayjs, downPercent, fmtDate, fmtMoney, planStatusLabel, planTypeLabel } from '@/lib/format'
 import type { PlanStatus, TreatmentPlan } from '@/lib/types'
 import { useAuth } from '@/auth/AuthContext'
 import { Alert, Avatar, Button, Card, CardHeader, EmptyState, Modal, Spinner, Status, Tag, cx } from '@/components/ui'
 import { toast } from '@/components/toast'
 import { VisitFormModal } from '../visits/VisitFormModal'
 import { VisitList } from '../visits/VisitList'
-import { installmentLabel, installmentStateLabel, installmentStateTone, planStatusTone, usePlan, useVisits } from './shared'
+import { installmentBadge, installmentLabel, planStatusTone, usePlan, useVisits } from './shared'
+import { PaymentModal } from '../billing/PaymentModal'
+import { usePatientBilling } from '../billing/shared'
 
 /** Status changes offered from each status, with the confirmation copy. */
 const ACTIONS: Record<PlanStatus, { to: PlanStatus; label: string; confirm: string; danger?: boolean }[]> = {
@@ -35,6 +37,12 @@ export function PlanDetailPage() {
   const visits = useVisits({ planId: id })
   const [confirm, setConfirm] = useState<(typeof ACTIONS)[PlanStatus][number] | null>(null)
   const [recording, setRecording] = useState(false)
+  const [paying, setPaying] = useState(false)
+  const navigate = useNavigate()
+  const cashier = can('ADMIN', 'STAFF')
+  // Billing data (balance across all the patient's plans and charges) feeds the payment form
+  const billing = usePatientBilling(cashier ? plan?.patient.id : undefined)
+  const today = dayjs().format('YYYY-MM-DD')
 
   const changeStatus = useMutation({
     mutationFn: (status: PlanStatus) => api.patch<TreatmentPlan>(`/treatment-plans/${id}/status`, { status }).then((r) => r.data),
@@ -83,12 +91,19 @@ export function PlanDetailPage() {
             </span>
           </Link>
         </div>
-        {manage && active && (
+        {(manage || cashier) && (
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setRecording(true)}>
-              <ClipboardPlus className="size-4" /> บันทึกการรักษา
-            </Button>
-            {ACTIONS[plan.status].map((a) => (
+            {cashier && billing.data && billing.data.summary.outstanding > 0 && (
+              <Button onClick={() => setPaying(true)}>
+                <Wallet className="size-4" /> รับชำระเงิน
+              </Button>
+            )}
+            {manage && active && (
+              <Button variant={cashier ? 'secondary' : 'primary'} onClick={() => setRecording(true)}>
+                <ClipboardPlus className="size-4" /> บันทึกการรักษา
+              </Button>
+            )}
+            {manage && ACTIONS[plan.status].map((a) => (
               <Button key={a.to} variant="secondary" className={cx(a.danger && 'text-rose-600 hover:border-rose-300 dark:text-rose-400')} onClick={() => setConfirm(a)}>
                 {a.label}
               </Button>
@@ -142,7 +157,10 @@ export function PlanDetailPage() {
                     <td className="px-4 py-2 text-right whitespace-nowrap">{fmtMoney(i.amount)}</td>
                     <td className="hidden px-4 py-2 text-right whitespace-nowrap text-slate-500 sm:table-cell">{i.paid ? fmtMoney(i.paid) : '-'}</td>
                     <td className="px-4 py-2">
-                      <Tag tone={installmentStateTone[i.state]}>{installmentStateLabel[i.state]}</Tag>
+                      {(() => {
+                        const b = installmentBadge(i, today)
+                        return <Tag tone={b.tone}>{b.label}</Tag>
+                      })()}
                     </td>
                   </tr>
                 ))}
@@ -181,6 +199,9 @@ export function PlanDetailPage() {
         <p>{confirm?.confirm}</p>
       </Modal>
 
+      {billing.data && (
+        <PaymentModal open={paying} onClose={() => setPaying(false)} billing={billing.data} onPaid={(r) => navigate(`/billing/receipts/${r.id}`)} />
+      )}
       <VisitFormModal open={recording} onClose={() => setRecording(false)} patient={plan.patient} planId={plan.id} />
     </>
   )
