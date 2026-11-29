@@ -13,6 +13,7 @@ import { BillingPage, PatientBillingPage } from '@/pages/billing/BillingPage'
 import { ReceiptPage } from '@/pages/billing/ReceiptPage'
 import { DashboardPage } from '@/pages/dashboard/DashboardPage'
 import { UsersPage } from '@/pages/users/UsersPage'
+import { NotificationsPage } from '@/pages/notifications/NotificationsPage'
 
 /** Redirects to /login when signed out, and away from pages the role may not open. */
 function RequireAuth({ roles }: { roles?: Role[] }) {
@@ -41,6 +42,7 @@ export default function App() {
           </Route>
           <Route element={<RequireAuth roles={['ADMIN', 'STAFF']} />}>
             <Route path="billing" element={<BillingPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="billing/patients/:id" element={<PatientBillingPage />} />
             <Route path="billing/receipts/:id" element={<ReceiptPage />} />
           </Route>

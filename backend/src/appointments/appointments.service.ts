@@ -28,6 +28,8 @@ const appointmentInclude = {
   dentist: { select: { id: true, fullName: true } },
   // lets the UI know a treatment record already exists for this appointment
   visit: { select: { id: true } },
+  // reminders already sent (simulated SMS / e-mail)
+  notifications: { select: { channel: true, sentAt: true }, orderBy: { sentAt: 'asc' } },
 } satisfies Prisma.AppointmentInclude;
 
 const timeFmt = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });

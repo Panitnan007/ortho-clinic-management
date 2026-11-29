@@ -119,12 +119,19 @@ npm run dev
 - รายการนัดวันนี้, กราฟรายได้ 6 เดือน และคนไข้ที่ไม่มาตามนัดล่าสุดพร้อมปุ่มโทร
 - ทันตแพทย์เห็นเฉพาะนัดของตัวเอง และ API ไม่ส่งตัวเลขการเงินให้ทันตแพทย์
 
+### 7. แจ้งเตือนนัด (จำลอง)
+- ส่ง SMS (และอีเมลถ้าคนไข้มี) เตือนนัดของวันถัดไป **อัตโนมัติทุกวันหลัง 18:00** หรือกดส่งเองจากหน้า "แจ้งเตือนนัด"
+- จำลองการส่ง: ข้อความถูกบันทึกในตาราง `notifications` และเขียนลง log ของเซิร์ฟเวอร์แทนการส่งจริง
+- นัดเดียวกันไม่ถูกเตือนซ้ำในช่องทางเดิม (unique key) กดซ้ำหรือรันพร้อมรอบอัตโนมัติก็ไม่ส่งซ้ำ
+- หน้าต่างรายละเอียดนัดบอกว่าเตือนแล้วหรือยัง
+
 ### งานเพิ่มเติม (โบนัส)
 - ✅ Responsive ใช้บนมือถือได้ทุกหน้า โดยไม่ต้องเลื่อนซ้ายขวา
 - ✅ โหมดมืด
 - ✅ Docker (`docker compose up --build`)
 - ✅ Unit test 103 ตัว
 - ✅ ข้อความ error ภาษาไทยทั้ง API
+- ✅ จำลองการแจ้งเตือนนัด (SMS / อีเมล) อัตโนมัติทุกเย็น
 
 ---
 
@@ -142,6 +149,7 @@ npm run dev
 | ![สร้างแผน](docs/screenshots/12-plan-form.png) สร้างแผน — คำนวณงวดทันที | ![บันทึกการรักษา](docs/screenshots/13-visit-form.png) บันทึกการรักษา |
 | ![รับชำระเงิน](docs/screenshots/14-billing.png) รับชำระเงิน | ![ฟอร์มรับชำระ](docs/screenshots/15-payment.png) ดูก่อนว่ายอดจะตัดงวดไหน |
 | ![ใบเสร็จ](docs/screenshots/16-receipt.png) ใบเสร็จ A5 | ![ผู้ใช้](docs/screenshots/17-users.png) จัดการผู้ใช้ |
+| ![แจ้งเตือนนัด](docs/screenshots/24-notifications.png) แจ้งเตือนนัด (จำลอง SMS / อีเมล) | |
 | ![โหมดมืด](docs/screenshots/18-dark-dashboard.png) โหมดมืด | ![Swagger](docs/screenshots/23-swagger.png) API docs |
 
 **มือถือ**
@@ -171,6 +179,7 @@ npm run dev
 | Visits | `GET /visits?patientId&planId` · `GET /visits/:id` · `POST /visits` · `PATCH /visits/:id` |
 | Billing | `GET /billing/patients/:id` · `GET /billing/due-today` · `GET /billing/overdue` · `POST /charges` · `POST /payments` · `GET /payments` · `GET /payments/:id/receipt` |
 | Dashboard | `GET /dashboard` |
+| Notifications | `GET /notifications` · `GET /notifications/reminders/preview?date` · `POST /notifications/reminders/run?date` |
 
 ---
 

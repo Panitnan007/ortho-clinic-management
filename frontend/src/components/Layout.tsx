@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { CalendarDays, ClipboardList, LayoutDashboard, LogOut, Menu, Moon, Sun, Users, UserCog, Wallet, X } from 'lucide-react'
+import { BellRing, CalendarDays, ClipboardList, LayoutDashboard, LogOut, Menu, Moon, Sun, Users, UserCog, Wallet, X } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { dayjs, roleLabel } from '@/lib/format'
 import type { Role } from '@/lib/types'
@@ -21,6 +21,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
       { to: '/', label: 'ภาพรวม', icon: LayoutDashboard, roles: ['ADMIN', 'DENTIST', 'STAFF'] },
       { to: '/appointments', label: 'ตารางนัดหมาย', icon: CalendarDays, roles: ['ADMIN', 'DENTIST', 'STAFF'] },
       { to: '/patients', label: 'คนไข้', icon: Users, roles: ['ADMIN', 'DENTIST', 'STAFF'] },
+      { to: '/notifications', label: 'แจ้งเตือนนัด', icon: BellRing, roles: ['ADMIN', 'STAFF'] },
     ],
   },
   {

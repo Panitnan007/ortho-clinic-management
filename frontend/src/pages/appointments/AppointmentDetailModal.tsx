@@ -95,6 +95,20 @@ export function AppointmentDetailModal({
             <dd>{a.dentist.fullName}</dd>
             <dt className="text-slate-500">สถานะ</dt>
             <dd><Status tone={statusTone[a.status]}>{appointmentStatusLabel[a.status]}</Status></dd>
+            {(upcoming || !!a.notifications?.length) && (
+              <>
+                <dt className="text-slate-500">แจ้งเตือน</dt>
+                <dd className="num">
+                  {a.notifications?.length ? (
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                      ส่ง {a.notifications.map((n) => (n.channel === 'EMAIL' ? 'อีเมล' : n.channel)).join(' และ')} แล้ว · {dayjs(a.notifications[0].sentAt).format('D MMM HH:mm')} น.
+                    </span>
+                  ) : (
+                    <span className="text-slate-500">ยังไม่ได้ส่ง (ส่งอัตโนมัติเย็นวันก่อนนัด)</span>
+                  )}
+                </dd>
+              </>
+            )}
             {a.reason && (
               <>
                 <dt className="text-slate-500">เหตุผลการนัด</dt>

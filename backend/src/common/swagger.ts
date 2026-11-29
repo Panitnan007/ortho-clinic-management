@@ -26,6 +26,7 @@ const TAGS: [string, string][] = [
   ['Visits', 'บันทึกการรักษา + ค่าใช้จ่าย + นัดครั้งถัดไป ใน transaction เดียว'],
   ['Billing', 'ยอดค้าง, ค่าใช้จ่ายเพิ่มเติม, รับชำระ (ตัดยอดเก่าสุดก่อน), ใบเสร็จ'],
   ['Dashboard', 'ตัวเลขหน้าแรก'],
+  ['Notifications', 'จำลองการแจ้งเตือนนัด (SMS / อีเมล) — บันทึกและ log แทนการส่งจริง, ส่งอัตโนมัติทุกวันหลัง 18:00'],
 ];
 
 /** Writes that answer with the same shape as a read we have an example for */

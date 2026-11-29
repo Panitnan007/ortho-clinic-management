@@ -64,6 +64,8 @@ export interface Appointment {
   dentist: Dentist
   /** Set when a treatment record was already written for this appointment */
   visit?: { id: number } | null
+  /** Reminders already sent (simulated SMS / e-mail) */
+  notifications?: { channel: string; sentAt: string }[]
 }
 
 export interface ConflictResult {
