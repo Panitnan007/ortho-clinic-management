@@ -132,9 +132,10 @@ export function PatientDetailPage() {
 
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="grid grid-cols-[6.5rem_1fr] gap-2 px-4 py-2.5">
+    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 px-4 py-2.5">
       <dt className="text-slate-500">{label}</dt>
-      <dd className="break-words text-slate-900 dark:text-slate-100">{value}</dd>
+      {/* anywhere: long e-mails / addresses without spaces wrap instead of spilling out of the card */}
+      <dd className="text-slate-900 [overflow-wrap:anywhere] dark:text-slate-100">{value}</dd>
     </div>
   )
 }

@@ -77,7 +77,7 @@ export function AppointmentDetailModal({
             </div>
           </div>
 
-          <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2.5 text-[0.95rem]">
+          <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-[0.95rem] [&_dd]:[overflow-wrap:anywhere]">
             <dt className="text-slate-500">วันเวลา</dt>
             <dd className="num font-medium">
               {dayjs(a.startAt).format('dddd D MMMM BBBB')}
