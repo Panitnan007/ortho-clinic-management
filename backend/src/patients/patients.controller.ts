@@ -17,6 +17,7 @@ export class PatientsController {
     return this.patients.search(query);
   }
 
+  /** One patient, with allergies and medical notes. */
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.patients.findOne(id);
@@ -29,6 +30,7 @@ export class PatientsController {
     return this.patients.create(dto);
   }
 
+  /** Edit patient details (HN cannot change). */
   @Roles(Role.ADMIN, Role.STAFF)
   @Patch(':id')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdatePatientDto) {

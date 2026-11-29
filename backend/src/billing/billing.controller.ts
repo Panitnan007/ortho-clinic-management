@@ -48,6 +48,7 @@ export class BillingController {
     return this.billing.createPayment(dto, user);
   }
 
+  /** Payments (receipts) in a date range or for one patient, newest first. */
   @Roles(Role.ADMIN, Role.STAFF)
   @Get('payments')
   listPayments(@Query() query: ListPaymentsQuery) {

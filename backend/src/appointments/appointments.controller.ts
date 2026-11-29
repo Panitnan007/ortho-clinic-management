@@ -32,6 +32,7 @@ export class AppointmentsController {
     return this.appointments.conflicts(query);
   }
 
+  /** One appointment, with patient, dentist and whether a visit was recorded. */
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.appointments.findOne(id);
@@ -60,6 +61,7 @@ export class AppointmentsController {
     return this.appointments.updateStatus(id, dto.status);
   }
 
+  /** Cancel an upcoming appointment; a reason is required. Frees the time slot. */
   @Roles(Role.ADMIN, Role.STAFF)
   @Patch(':id/cancel')
   cancel(@Param('id', ParseIntPipe) id: number, @Body() dto: CancelAppointmentDto) {

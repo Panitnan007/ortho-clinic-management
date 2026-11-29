@@ -48,6 +48,7 @@ export class UsersController {
     private readonly passwordHasher: PasswordHasher,
   ) {}
 
+  /** All user accounts (active first). Admin only. */
   @Roles(Role.ADMIN)
   @Get()
   list() {
@@ -64,6 +65,7 @@ export class UsersController {
     });
   }
 
+  /** Create a user account. Username is lower-cased; the password is hashed. */
   @Roles(Role.ADMIN)
   @ApiConflictResponse({ description: 'Username already taken' })
   @Post()

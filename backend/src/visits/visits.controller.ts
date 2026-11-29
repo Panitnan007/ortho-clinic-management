@@ -19,6 +19,7 @@ export class VisitsController {
     return this.visits.list(query);
   }
 
+  /** One treatment record, with plan, linked and next appointment. */
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.visits.findOne(id);

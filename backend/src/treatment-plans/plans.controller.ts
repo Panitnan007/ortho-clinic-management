@@ -18,6 +18,7 @@ export class PlansController {
     return this.plans.preview(dto);
   }
 
+  /** Treatment plans with payment progress, filterable by status, patient or dentist. */
   @Get()
   list(@Query() query: ListPlansQuery) {
     return this.plans.list(query);
