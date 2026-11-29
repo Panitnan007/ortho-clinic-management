@@ -12,6 +12,17 @@ type Dayjs = ReturnType<typeof dayjs>
 const WEEKDAYS = ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา']
 
 /**
+ * Daily load, traffic-light style. Fixed thresholds (not relative to the busiest day) so a quiet month
+ * never shows red. Tuned for two dentists ≈ 7 bookings a day.
+ */
+const LOAD_LEVELS = [
+  { min: 7, label: 'แน่น', range: '7+', cell: 'bg-rose-100 text-rose-900 dark:bg-rose-500/25 dark:text-rose-100', swatch: 'bg-rose-300 dark:bg-rose-500' },
+  { min: 4, label: 'ปานกลาง', range: '4–6', cell: 'bg-yellow-100 text-yellow-900 dark:bg-yellow-400/20 dark:text-yellow-100', swatch: 'bg-yellow-300 dark:bg-yellow-500' },
+  { min: 1, label: 'ว่าง', range: '1–3', cell: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-100', swatch: 'bg-emerald-300 dark:bg-emerald-500' },
+] as const
+const loadOf = (n: number) => LOAD_LEVELS.find((l) => n >= l.min)
+
+/**
  * Whole-month overview: each day shows how many appointments (queue slots) it has,
  * shaded by load. Picking a day jumps the agenda to it.
  */
@@ -58,7 +69,6 @@ export function MonthPicker({
     }
     return m
   }, [data])
-  const max = Math.max(1, ...counts.values())
   const monthTotal = [...counts.entries()].filter(([k]) => dayjs(k).isSame(month, 'month')).reduce((s, [, n]) => s + n, 0)
   const today = dayjs()
 
@@ -95,8 +105,7 @@ export function MonthPicker({
           const inMonth = d.isSame(month, 'month')
           const isSelected = d.isSame(selected, 'day')
           const isToday = d.isSame(today, 'day')
-          // load shading: 4 steps from light to strong
-          const level = n === 0 ? 0 : Math.min(4, Math.ceil((n / max) * 4))
+          const load = loadOf(n)
           return (
             <button
               key={key}
@@ -110,12 +119,12 @@ export function MonthPicker({
                   ? 'border-brand-600 bg-brand-600 text-white dark:border-brand-500 dark:bg-brand-500'
                   : cx(
                       isToday ? 'border-brand-500' : 'border-transparent',
-                      ['bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800', 'bg-brand-50 dark:bg-brand-900/25', 'bg-brand-100 dark:bg-brand-900/45', 'bg-brand-200/80 dark:bg-brand-800/60', 'bg-brand-300/70 dark:bg-brand-700/70'][level],
+                      load ? cx(load.cell, 'hover:brightness-95') : 'hover:bg-slate-100 dark:hover:bg-slate-800',
                     ),
               )}
             >
               <span className={cx('num leading-tight font-semibold', isToday && !isSelected && 'text-brand-700 dark:text-brand-300')}>{d.date()}</span>
-              <span className={cx('num text-[0.72rem] leading-tight', isSelected ? 'text-white/85' : n ? 'text-slate-600 dark:text-slate-300' : 'text-transparent')}>
+              <span className={cx('num text-[0.72rem] leading-tight', isSelected ? 'text-white/85' : n ? 'opacity-80' : 'text-transparent')}>
                 {n} คิว
               </span>
             </button>
@@ -124,12 +133,13 @@ export function MonthPicker({
       </div>
 
       <div className="mt-4 flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-[0.8rem] text-slate-500" aria-hidden>
-          น้อย
-          {['bg-brand-50 dark:bg-brand-900/25', 'bg-brand-100 dark:bg-brand-900/45', 'bg-brand-200/80 dark:bg-brand-800/60', 'bg-brand-300/70 dark:bg-brand-700/70'].map((c) => (
-            <span key={c} className={cx('size-3.5 rounded', c)} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8rem] text-slate-600 dark:text-slate-400">
+          {[...LOAD_LEVELS].reverse().map((l) => (
+            <span key={l.label} className="inline-flex items-center gap-1.5">
+              <span className={cx('size-3 rounded-sm', l.swatch)} aria-hidden />
+              {l.label} <span className="num text-slate-400">({l.range})</span>
+            </span>
           ))}
-          มาก
         </div>
         <Button variant="secondary" className="h-9" onClick={() => pick(today)}>
           วันนี้
