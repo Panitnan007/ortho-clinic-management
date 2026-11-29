@@ -39,3 +39,32 @@ export interface Dentist {
   id: number
   fullName: string
 }
+
+export interface PatientRef {
+  id: number
+  hn: string
+  firstName: string
+  lastName: string
+  nickname: string | null
+  phone: string
+}
+
+export interface Appointment {
+  id: number
+  patientId: number
+  dentistId: number
+  startAt: string
+  endAt: string
+  status: AppointmentStatus
+  reason: string | null
+  note: string | null
+  cancelReason: string | null
+  createdAt: string
+  patient: PatientRef
+  dentist: Dentist
+}
+
+export interface ConflictResult {
+  dentist: Appointment[]
+  patient: Appointment[]
+}

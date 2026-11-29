@@ -4,6 +4,7 @@ import { BrowserRouter, HashRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from '@/auth/AuthContext'
 import App from './App'
+import { Toaster } from '@/components/toast'
 import './index.css'
 
 // Static hosting (Live Server, plain file servers) can't rewrite /patients → index.html, so use #/patients there.
@@ -19,6 +20,7 @@ createRoot(document.getElementById('root')!).render(
       <Router>
         <AuthProvider>
           <App />
+          <Toaster />
         </AuthProvider>
       </Router>
     </QueryClientProvider>

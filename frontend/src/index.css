@@ -96,3 +96,37 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 /* Scrollable areas that should scroll without a visible bar */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ─── FullCalendar theme ─── */
+.ortho-calendar .fc {
+  --fc-border-color: var(--color-slate-200);
+  --fc-page-bg-color: transparent;
+  --fc-neutral-bg-color: var(--color-slate-50);
+  --fc-today-bg-color: color-mix(in srgb, var(--color-brand-100) 35%, transparent);
+  --fc-now-indicator-color: var(--color-rose-500);
+  --fc-non-business-color: color-mix(in srgb, var(--color-slate-200) 45%, transparent);
+  --fc-highlight-color: color-mix(in srgb, var(--color-brand-200) 50%, transparent);
+  font-family: var(--font-sans);
+}
+html.dark .ortho-calendar .fc {
+  --fc-border-color: var(--color-slate-800);
+  --fc-neutral-bg-color: var(--color-slate-900);
+  /* neutral greys only — keeps the dark theme pure black */
+  --fc-today-bg-color: rgb(255 255 255 / 0.035);
+  --fc-non-business-color: rgb(255 255 255 / 0.03);
+  --fc-highlight-color: color-mix(in srgb, var(--color-brand-700) 40%, transparent);
+}
+.ortho-calendar .fc-theme-standard .fc-scrollgrid { border-left: 0; border-right: 0; }
+.ortho-calendar .fc .fc-timegrid-slot { height: 1.25rem; }
+.ortho-calendar .fc .fc-timegrid-slot-minor { border-top-style: dotted; }
+.ortho-calendar .fc .fc-timegrid-slot-label-cushion,
+.ortho-calendar .fc .fc-col-header-cell-cushion { font-variant-numeric: tabular-nums; color: var(--color-slate-500); font-size: 0.85rem; }
+.ortho-calendar .fc .fc-col-header-cell-cushion { padding: 0.5rem 0.25rem; color: var(--color-slate-700); font-size: 0.95rem; }
+html.dark .ortho-calendar .fc .fc-col-header-cell-cushion { color: var(--color-slate-300); }
+/* Our EventChip draws the event; strip FullCalendar's own box */
+.ortho-calendar .fc .ortho-event { background: transparent; border: 0; box-shadow: none !important; }
+.ortho-calendar .fc .fc-timegrid-event-harness-inset .fc-timegrid-event { box-shadow: 0 0 0 1px var(--color-white); }
+html.dark .ortho-calendar .fc .fc-timegrid-event-harness-inset .fc-timegrid-event { box-shadow: 0 0 0 1px var(--color-slate-900); }
+.ortho-calendar .fc .fc-event-main { padding: 0; }
+.ortho-calendar .fc .fc-event { cursor: pointer; }
+.ortho-calendar .fc-direction-ltr .fc-timegrid-col-events { margin: 0 3px 0 2px; }

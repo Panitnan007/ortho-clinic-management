@@ -6,6 +6,7 @@ import { EmptyState, PageHeader, Spinner } from '@/components/ui'
 import { LoginPage } from '@/pages/LoginPage'
 import { PatientsPage } from '@/pages/patients/PatientsPage'
 import { PatientDetailPage } from '@/pages/patients/PatientDetailPage'
+import { AppointmentsPage } from '@/pages/appointments/AppointmentsPage'
 
 /** Redirects to /login when signed out, and away from pages the role may not open. */
 function RequireAuth({ roles }: { roles?: Role[] }) {
@@ -28,7 +29,7 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route index element={<ComingSoon title="แดชบอร์ด" />} />
-          <Route path="appointments" element={<ComingSoon title="นัดหมาย" />} />
+          <Route path="appointments" element={<AppointmentsPage />} />
           <Route path="patients" element={<PatientsPage />} />
           <Route path="patients/:id" element={<PatientDetailPage />} />
           <Route element={<RequireAuth roles={['ADMIN', 'DENTIST']} />}>

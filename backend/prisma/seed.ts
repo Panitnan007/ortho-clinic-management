@@ -45,9 +45,79 @@ async function seedPatients() {
   }
 }
 
+// ─── Appointments around "today", so the calendar and dashboard always have something to show ───
+
+/** YYYY-MM-DD in Bangkok, `offset` days from today */
+function bangkokDate(offset: number): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + offset);
+  return d.toISOString().slice(0, 10);
+}
+const at = (date: string, hm: string) => new Date(`${date}T${hm}:00+07:00`);
+const addMin = (d: Date, m: number) => new Date(d.getTime() + m * 60_000);
+
+const REASONS = ['ปรับลวดประจำเดือน', 'เปลี่ยนยางดึงฟัน', 'ตรวจความคืบหน้า', 'ติดเครื่องมือจัดฟัน', 'พิมพ์ปากทำรีเทนเนอร์', 'ขูดหินปูนก่อนปรับลวด'];
+// Two dentists, staggered so each has a different rhythm through the day
+const SLOTS: { dentist: 'dentist1' | 'dentist2'; time: string; minutes: number }[] = [
+  { dentist: 'dentist1', time: '10:00', minutes: 30 },
+  { dentist: 'dentist2', time: '10:30', minutes: 30 },
+  { dentist: 'dentist1', time: '11:00', minutes: 45 },
+  { dentist: 'dentist2', time: '13:00', minutes: 60 },
+  { dentist: 'dentist1', time: '14:00', minutes: 30 },
+  { dentist: 'dentist2', time: '15:30', minutes: 30 },
+  { dentist: 'dentist1', time: '17:00', minutes: 30 },
+];
+
+async function seedAppointments() {
+  if ((await prisma.appointment.count()) > 0) return;
+  const dentists = Object.fromEntries((await prisma.user.findMany({ where: { role: 'DENTIST' } })).map((u) => [u.username, u.id]));
+  const staff = await prisma.user.findUnique({ where: { username: 'staff' } });
+  const patients = await prisma.patient.findMany({ orderBy: { id: 'asc' } });
+  const now = new Date();
+  let n = 0;
+
+  for (let offset = -6; offset <= 6; offset++) {
+    const date = bangkokDate(offset);
+    if (new Date(`${date}T00:00:00Z`).getUTCDay() === 0) continue; // closed on Sundays
+    // Fewer bookings further out, like a real diary
+    const slots = SLOTS.filter((_, i) => (offset > 3 ? i % 2 === 0 : true));
+    for (const slot of slots) {
+      const startAt = at(date, slot.time);
+      const endAt = addMin(startAt, slot.minutes);
+      const patient = patients[n % patients.length];
+      const past = endAt < now;
+      let status: 'PENDING' | 'CONFIRMED' | 'ARRIVED' | 'NO_SHOW' | 'CANCELLED';
+      let cancelReason: string | null = null;
+      // 9 is coprime with the 7 daily slots, so no-shows land on different times each day
+      if (past) status = n % 9 === 4 ? 'NO_SHOW' : 'ARRIVED';
+      else status = offset <= 1 || n % 3 !== 0 ? 'CONFIRMED' : 'PENDING';
+      if (n % 11 === 5) {
+        status = 'CANCELLED';
+        cancelReason = 'คนไข้ติดธุระ ขอเลื่อนนัด';
+      }
+      await prisma.appointment.create({
+        data: {
+          patientId: patient.id,
+          dentistId: dentists[slot.dentist],
+          startAt,
+          endAt,
+          status,
+          cancelReason,
+          reason: REASONS[n % REASONS.length],
+          createdById: staff?.id,
+        },
+      });
+      n++;
+    }
+  }
+  console.log(`Seeded ${n} appointments`);
+}
+
 async function main() {
   await seedUsers();
   await seedPatients();
+  await seedAppointments();
   console.log('Seed complete');
 }
 
