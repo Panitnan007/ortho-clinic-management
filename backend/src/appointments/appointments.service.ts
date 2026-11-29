@@ -26,6 +26,8 @@ const MAX_RANGE_DAYS = 62;
 const appointmentInclude = {
   patient: { select: { id: true, hn: true, firstName: true, lastName: true, nickname: true, phone: true } },
   dentist: { select: { id: true, fullName: true } },
+  // lets the UI know a treatment record already exists for this appointment
+  visit: { select: { id: true } },
 } satisfies Prisma.AppointmentInclude;
 
 const timeFmt = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });

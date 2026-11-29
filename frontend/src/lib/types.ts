@@ -62,6 +62,8 @@ export interface Appointment {
   createdAt: string
   patient: PatientRef
   dentist: Dentist
+  /** Set when a treatment record was already written for this appointment */
+  visit?: { id: number } | null
 }
 
 export interface ConflictResult {

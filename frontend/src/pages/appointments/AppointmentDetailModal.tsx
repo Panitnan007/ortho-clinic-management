@@ -111,10 +111,19 @@ export function AppointmentDetailModal({
             )}
           </dl>
 
-          {can('ADMIN', 'DENTIST') && onRecordVisit && (upcoming || a.status === 'ARRIVED') && !cancelling && (
-            <Button className="w-full" onClick={() => onRecordVisit(a)}>
-              <ClipboardPlus className="size-4" /> บันทึกการรักษา
-            </Button>
+          {a.visit ? (
+            <p className="flex items-center justify-center gap-1.5 rounded-md bg-emerald-50 py-2 text-sm font-medium text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
+              <ClipboardPlus className="size-4" /> บันทึกการรักษาของนัดนี้แล้ว
+            </p>
+          ) : (
+            can('ADMIN', 'DENTIST') &&
+            onRecordVisit &&
+            (upcoming || a.status === 'ARRIVED') &&
+            !cancelling && (
+              <Button className="w-full" onClick={() => onRecordVisit(a)}>
+                <ClipboardPlus className="size-4" /> บันทึกการรักษา
+              </Button>
+            )
           )}
 
           {manage && upcoming && !cancelling && (

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '@/lib/api'
 import { appointmentStatusLabel, dayjs, fmtMoney, fmtTime, planStatusLabel, planTypeLabel } from '@/lib/format'
@@ -59,6 +59,11 @@ export function VisitFormModal({
   const [planSel, setPlanSel] = useState<number | ''>('')
   const [charges, setCharges] = useState<ChargeRow[]>([])
   const [creatingPlan, setCreatingPlan] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
+  /** The form scrolls inside the modal: bring the first problem into view so a failed save is never silent */
+  const revealProblem = () =>
+    // after React has rendered the error / invalid state
+    setTimeout(() => formRef.current?.querySelector('[role="alert"], [aria-invalid="true"], .text-rose-600')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60)
 
   // The patient's active plans: the visit is recorded against one of them
   const { data: plans = [], isFetched: plansLoaded } = useQuery({
@@ -81,7 +86,7 @@ export function VisitFormModal({
   const choices = useMemo(() => {
     const from = dayjs().subtract(14, 'day')
     const to = dayjs().endOf('day')
-    return recent.filter((a) => RECORDABLE.includes(a.status) && dayjs(a.startAt).isAfter(from) && dayjs(a.startAt).isBefore(to))
+    return recent.filter((a) => !a.visit && RECORDABLE.includes(a.status) && dayjs(a.startAt).isAfter(from) && dayjs(a.startAt).isBefore(to))
   }, [recent])
 
   useEffect(() => {
@@ -129,6 +134,10 @@ export function VisitFormModal({
             : undefined,
         })
         .then((r) => r.data),
+    onError: (e) => {
+      toast.error(errorMessage(e))
+      revealProblem()
+    },
     onSuccess: (v) => {
       qc.invalidateQueries({ queryKey: ['visits'] })
       qc.invalidateQueries({ queryKey: ['appointments'] })
@@ -157,8 +166,8 @@ export function VisitFormModal({
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     setSubmitted(true)
-    if (!procedures.trim() || !effectiveDentist || chargesInvalid) return
-    if (bookNext && (!availability.ready || availability.dentist.length)) return
+    if (!procedures.trim() || !effectiveDentist || chargesInvalid) return revealProblem()
+    if (bookNext && (!availability.ready || availability.dentist.length)) return revealProblem()
     save.mutate()
   }
 
@@ -178,7 +187,7 @@ export function VisitFormModal({
         </>
       }
     >
-      <form id="visit-form" onSubmit={onSubmit} className="space-y-4">
+      <form ref={formRef} id="visit-form" onSubmit={onSubmit} className="space-y-4">
         {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
 
         <div className="grid gap-4 md:grid-cols-2">
