@@ -5,7 +5,7 @@ import type { AuthUser, Role } from '@/lib/types'
 interface AuthState {
   user: AuthUser | null
   loading: boolean
-  login: (username: string, password: string) => Promise<void>
+  login: (username: string, password: string) => Promise<AuthUser>
   logout: () => void
   /** true when the user has one of the given roles */
   can: (...roles: Role[]) => boolean
@@ -38,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = await api.post<{ accessToken: string; user: AuthUser }>('/auth/login', { username, password })
     tokenStore.set(data.accessToken)
     setUser(data.user)
+    return data.user
   }, [])
 
   const logout = useCallback(() => {

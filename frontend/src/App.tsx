@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import type { Role } from '@/lib/types'
 import { Layout } from '@/components/Layout'
+import { rolesFor } from '@/lib/access'
 import { EmptyState, Spinner } from '@/components/ui'
 import { LoginPage } from '@/pages/LoginPage'
 import { PatientsPage } from '@/pages/patients/PatientsPage'
@@ -36,17 +37,17 @@ export default function App() {
           <Route path="appointments" element={<AppointmentsPage />} />
           <Route path="patients" element={<PatientsPage />} />
           <Route path="patients/:id" element={<PatientDetailPage />} />
-          <Route element={<RequireAuth roles={['ADMIN', 'DENTIST']} />}>
+          <Route element={<RequireAuth roles={rolesFor('/treatments')} />}>
             <Route path="treatments" element={<PlansPage />} />
             <Route path="treatments/:id" element={<PlanDetailPage />} />
           </Route>
-          <Route element={<RequireAuth roles={['ADMIN', 'STAFF']} />}>
+          <Route element={<RequireAuth roles={rolesFor('/billing')} />}>
             <Route path="billing" element={<BillingPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="billing/patients/:id" element={<PatientBillingPage />} />
             <Route path="billing/receipts/:id" element={<ReceiptPage />} />
           </Route>
-          <Route element={<RequireAuth roles={['ADMIN']} />}>
+          <Route element={<RequireAuth roles={rolesFor('/users')} />}>
             <Route path="users" element={<UsersPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

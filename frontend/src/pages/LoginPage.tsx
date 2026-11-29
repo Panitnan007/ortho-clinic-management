@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
+import type { AuthUser } from '@/lib/types'
 import { errorMessage } from '@/lib/api'
+import { canOpen } from '@/lib/access'
 import { Alert, Button, Field, Input, Logo } from '@/components/ui'
 
 const DEMO_ACCOUNTS = [
@@ -19,15 +21,19 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  if (user) return <Navigate to={from} replace />
+  // Back to the page that asked for a login — unless this account's role can't open it (e.g. admin signed out
+  // on /notifications and a dentist signs in): then the dashboard.
+  const target = (role: AuthUser['role']) => (canOpen(from, role) ? from : '/')
+
+  if (user) return <Navigate to={target(user.role)} replace />
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError('')
     setSubmitting(true)
     try {
-      await login(username, password)
-      navigate(from, { replace: true })
+      const signedIn = await login(username, password)
+      navigate(target(signedIn.role), { replace: true })
     } catch (err) {
       setError(errorMessage(err))
     } finally {
