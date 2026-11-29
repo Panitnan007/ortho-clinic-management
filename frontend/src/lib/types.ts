@@ -188,6 +188,8 @@ export interface PaymentRow {
   amount: number
   method: PaymentMethod
   receivedBy: string | null
+  /** What the payment settled, e.g. งวดที่ 3/24 */
+  items: { label: string; amount: number }[]
 }
 
 export interface PatientBilling {

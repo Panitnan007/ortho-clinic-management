@@ -9,7 +9,7 @@ import { DatePicker } from '@/components/DatePicker'
 import { toast } from '@/components/toast'
 
 /** Common extras outside a plan, with a typical price to start from */
-const PRESETS = [
+export const CHARGE_PRESETS = [
   { description: 'ถอนฟัน', amount: 800 },
   { description: 'ขูดหินปูน', amount: 1000 },
   { description: 'อุดฟัน', amount: 900 },
@@ -74,7 +74,7 @@ export function ChargeModal({ open, onClose, billing }: { open: boolean; onClose
         {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
         <Field label="รายการ" required error={submitted ? descError : undefined}>
           <div className="mb-2 flex flex-wrap gap-1.5">
-            {PRESETS.map((p) => (
+            {CHARGE_PRESETS.map((p) => (
               <button
                 key={p.description}
                 type="button"

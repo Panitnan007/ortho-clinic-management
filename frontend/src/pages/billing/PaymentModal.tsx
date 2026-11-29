@@ -157,18 +157,33 @@ export function PaymentModal({ open, onClose, billing, onPaid }: { open: boolean
         {preview.length > 0 && (
           <div className="animate-fade-in">
             <p className="mb-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">ยอดนี้จะตัดชำระ (ยอดเก่าสุดก่อน)</p>
-            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-              {preview.map(({ item, take, full }) => (
-                <li key={item.key} className="num flex items-center justify-between gap-3 px-3 py-2 text-[0.95rem]">
-                  <span className="min-w-0">
-                    <span className="block truncate">{item.label}</span>
-                    <span className="block text-sm text-slate-500">
+            {/* One box per item: green = paid in full, amber = partly paid */}
+            <ul className="space-y-2">
+              {preview.map(({ item, take, full }, i) => (
+                <li
+                  key={item.key}
+                  style={{ animationDelay: `${i * 40}ms` }}
+                  className={cx(
+                    'num flex animate-row-in items-center gap-3 rounded-lg border border-l-4 px-3 py-2.5 text-[0.95rem]',
+                    full
+                      ? 'border-emerald-200 border-l-emerald-500 bg-emerald-50/70 dark:border-emerald-500/25 dark:border-l-emerald-400 dark:bg-emerald-500/10'
+                      : 'border-amber-200 border-l-amber-500 bg-amber-50/70 dark:border-amber-500/25 dark:border-l-amber-400 dark:bg-amber-500/10',
+                  )}
+                >
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-sm font-semibold text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700">{i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-slate-900 dark:text-slate-100">{item.label}</span>
+                    <span className="block truncate text-sm text-slate-500 dark:text-slate-400">
                       {item.sub} · ครบกำหนด {fmtDate(item.dueDate)}
                     </span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className="block font-medium">{fmtMoney(take)}</span>
-                    {full ? <Tag tone="green">ครบงวด</Tag> : <Tag tone="amber">บางส่วน</Tag>}
+                    <span className="block font-semibold text-slate-900 dark:text-white">{fmtMoney(take)}</span>
+                    {full ? (
+                      <Tag tone="green">ครบงวด</Tag>
+                    ) : (
+                      <span className="text-sm text-amber-700 dark:text-amber-300">บางส่วน · ค้าง {fmtMoney(Math.round((item.outstanding - take) * 100) / 100)}</span>
+                    )}
                   </span>
                 </li>
               ))}

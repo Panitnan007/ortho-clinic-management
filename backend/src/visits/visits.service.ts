@@ -5,6 +5,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { AppointmentsService } from '../appointments/appointments.service.js';
 import { ACTIVE_PLAN_STATUSES } from '../treatment-plans/plans.rules.js';
+import { fromSatang, toSatang } from '../billing/installments.js';
+import { todayInBangkok } from '../billing/ledger.js';
 import type { CreateVisitDto, ListVisitsQuery, UpdateVisitDto } from './visits.dto.js';
 
 type Tx = Prisma.TransactionClient;
@@ -77,6 +79,21 @@ export class VisitsService {
           notes: dto.notes?.trim() || null,
         },
       });
+
+      // Charges are dated by the visit's Bangkok calendar day and linked to the same plan
+      if (dto.charges?.length) {
+        const chargeDate = new Date(todayInBangkok(visit.visitDate));
+        await tx.charge.createMany({
+          data: dto.charges.map((c) => ({
+            patientId: dto.patientId,
+            planId,
+            description: c.description.trim(),
+            amount: fromSatang(toSatang(c.amount)),
+            chargeDate,
+            createdById: user.id,
+          })),
+        });
+      }
       return visit.id;
     });
     return this.findOne(visitId);

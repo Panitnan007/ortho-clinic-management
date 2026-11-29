@@ -53,6 +53,9 @@ export const appointmentStatusLabel: Record<AppointmentStatus, string> = {
   CANCELLED: 'ยกเลิก',
 }
 
+/** Down payment as a share of the price: 8000 of 38000 → "21%" */
+export const downPercent = (down: number, total: number) => (total > 0 ? `${Math.round((down / total) * 100)}%` : '0%')
+
 export const paymentMethodLabel: Record<'CASH' | 'TRANSFER' | 'CARD', string> = {
   CASH: 'เงินสด',
   TRANSFER: 'โอนเงิน',

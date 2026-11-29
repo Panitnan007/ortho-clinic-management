@@ -47,7 +47,16 @@ export class BillingService {
       this.prisma.charge.findMany({ where: { patientId }, orderBy: { chargeDate: 'desc' } }),
       this.prisma.payment.findMany({
         where: { patientId },
-        include: { receivedBy: { select: { fullName: true } } },
+        include: {
+          receivedBy: { select: { fullName: true } },
+          allocations: {
+            include: {
+              installment: { select: { seq: true, plan: { select: { installmentCount: true } } } },
+              charge: { select: { description: true } },
+            },
+            orderBy: { id: 'asc' },
+          },
+        },
         orderBy: { paidAt: 'desc' },
       }),
     ]);
@@ -111,6 +120,15 @@ export class BillingService {
         amount: bahtOf(satangOf(p.amount)),
         method: p.method,
         receivedBy: p.receivedBy?.fullName ?? null,
+        // What this payment settled, e.g. "งวดที่ 3/24", "เงินดาวน์", "ถอนฟัน"
+        items: p.allocations.map((a) => ({
+          label: a.installment
+            ? a.installment.seq === 0
+              ? 'เงินดาวน์'
+              : `งวดที่ ${a.installment.seq}/${a.installment.plan.installmentCount}`
+            : a.charge!.description,
+          amount: bahtOf(satangOf(a.amount)),
+        })),
       })),
     };
   }

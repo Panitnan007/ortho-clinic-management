@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, ClipboardPlus } from 'lucide-react'
 import { api, errorMessage } from '@/lib/api'
-import { fmtDate, fmtMoney, planStatusLabel, planTypeLabel } from '@/lib/format'
+import { downPercent, fmtDate, fmtMoney, planStatusLabel, planTypeLabel } from '@/lib/format'
 import type { PlanStatus, TreatmentPlan } from '@/lib/types'
 import { useAuth } from '@/auth/AuthContext'
 import { Alert, Avatar, Button, Card, CardHeader, EmptyState, Modal, Spinner, Status, Tag, cx } from '@/components/ui'
@@ -99,7 +99,7 @@ export function PlanDetailPage() {
 
       {/* Money summary */}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <SummaryCard label="ราคารวม" value={fmtMoney(plan.totalPrice)} sub={plan.installmentCount ? `ดาวน์ ${fmtMoney(plan.downPayment)} · ผ่อน ${plan.installmentCount} งวด` : 'ชำระเต็มจำนวน'} />
+        <SummaryCard label="ราคารวม" value={fmtMoney(plan.totalPrice)} sub={plan.installmentCount ? `ดาวน์ ${downPercent(plan.downPayment, plan.totalPrice)} · ${fmtMoney(plan.downPayment)} · ผ่อน ${plan.installmentCount} งวด` : 'ชำระเต็มจำนวน'} />
         <SummaryCard label="ชำระแล้ว" value={fmtMoney(p.paid)} sub={`${pct}%`}>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" aria-hidden>
             <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />

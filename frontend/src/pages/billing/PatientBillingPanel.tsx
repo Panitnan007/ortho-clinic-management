@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, FilePlus2, Receipt as ReceiptIcon, Wallet } from 'lucide-react'
-import { dayjs, fmtDate, fmtDateTime, fmtMoney, paymentMethodLabel } from '@/lib/format'
+import { dayjs, downPercent, fmtDate, fmtDateTime, fmtMoney, paymentMethodLabel, planStatusLabel, planTypeLabel } from '@/lib/format'
 import { useAuth } from '@/auth/AuthContext'
-import { Button, Card, CardHeader, EmptyState, Spinner, Tag, cx } from '@/components/ui'
+import { Button, Card, CardHeader, EmptyState, Spinner, Status, Tag, cx } from '@/components/ui'
+import { planStatusTone } from '../treatments/shared'
 import { ChargeModal } from './ChargeModal'
 import { PaymentModal } from './PaymentModal'
 import { outstandingItems, usePatientBilling } from './shared'
@@ -28,6 +29,7 @@ export function PatientBillingPanel({ patientId }: { patientId: number }) {
   const today = dayjs().format('YYYY-MM-DD')
   const due = outstandingItems(billing, today)
   const pct = s.billed ? Math.round((s.paid / s.billed) * 100) : 0
+  const plans = billing.plans.filter((p) => p.status !== 'CANCELLED')
 
   return (
     <div className="space-y-5">
@@ -41,6 +43,38 @@ export function PatientBillingPanel({ patientId }: { patientId: number }) {
         <Summary label="คงเหลือ" value={fmtMoney(s.outstanding)} sub={s.nextDue ? `ครบกำหนดถัดไป ${fmtDate(s.nextDue.dueDate)}` : s.outstanding ? undefined : 'ไม่มียอดค้าง'} />
         <Summary label="เกินกำหนด" value={fmtMoney(s.overdueAmount)} sub={s.overdueCount ? `${s.overdueCount} งวด` : 'ไม่มี'} red={s.overdueAmount > 0} />
       </div>
+
+      {/* Plans: price, down payment (% first, then the amount), monthly installments */}
+      {plans.length > 0 && (
+        <Card>
+          <CardHeader title="แผนการรักษา" />
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            {plans.map((p) => {
+              const down = p.installments.find((i) => i.seq === 0)?.amount ?? 0
+              const monthly = p.installments.filter((i) => i.seq > 0)
+              const paidCount = monthly.filter((i) => i.state === 'PAID').length
+              return (
+                <li key={p.id} className="num grid gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,1fr))] sm:items-center">
+                  <div className="min-w-0 leading-snug">
+                    <p className="truncate font-medium text-slate-900 dark:text-slate-100">
+                      {planTypeLabel[p.type]}
+                      {p.title && <span className="font-normal text-slate-500"> · {p.title}</span>}
+                    </p>
+                    <Status tone={planStatusTone[p.status]}>{planStatusLabel[p.status]}</Status>
+                  </div>
+                  <Figure label="ราคารวม" value={`${fmtMoney(p.totalPrice)} บาท`} />
+                  <Figure label="เงินดาวน์" value={down ? `${downPercent(down, p.totalPrice)} · ${fmtMoney(down)} บาท` : 'ไม่มี'} />
+                  <Figure
+                    label="ผ่อนชำระ"
+                    value={monthly.length ? `${monthly.length} งวด × ${fmtMoney(monthly[0].amount)}` : 'ชำระเต็มจำนวน'}
+                    sub={monthly.length ? `ชำระแล้ว ${paidCount}/${monthly.length} งวด` : undefined}
+                  />
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         {/* Owed, in the order a payment settles it */}
@@ -103,7 +137,7 @@ export function PatientBillingPanel({ patientId }: { patientId: number }) {
             {billing.payments.length === 0 ? (
               <EmptyState title="ยังไม่มีการชำระเงิน" />
             ) : (
-              <ul className="thin-scrollbar max-h-[26rem] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                 {billing.payments.map((p) => (
                   <li key={p.id}>
                     <button
@@ -116,6 +150,15 @@ export function PatientBillingPanel({ patientId }: { patientId: number }) {
                         <span className="block font-medium text-slate-900 dark:text-slate-100">{p.receiptNo}</span>
                         <span className="block truncate text-sm text-slate-500">
                           {fmtDateTime(p.paidAt)} · {paymentMethodLabel[p.method]}
+                        </span>
+                        {/* which installments / charges it paid */}
+                        <span className="mt-1 flex flex-wrap gap-1">
+                          {p.items.map((it, i) => (
+                            <span key={i} className="rounded bg-slate-100 px-1.5 text-[0.8rem] leading-5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              {it.label}
+                              {p.items.length > 1 && <span className="text-slate-400"> · {fmtMoney(it.amount)}</span>}
+                            </span>
+                          ))}
                         </span>
                       </span>
                       <span className="shrink-0 font-medium">{fmtMoney(p.amount)}</span>
@@ -154,6 +197,16 @@ export function PatientBillingPanel({ patientId }: { patientId: number }) {
 
       <PaymentModal open={paying} onClose={() => setPaying(false)} billing={billing} onPaid={(r) => navigate(`/billing/receipts/${r.id}`)} />
       <ChargeModal open={charging} onClose={() => setCharging(false)} billing={billing} />
+    </div>
+  )
+}
+
+function Figure({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="min-w-0 leading-snug">
+      <p className="text-sm text-slate-500">{label}</p>
+      <p className="truncate font-medium text-slate-900 dark:text-slate-100">{value}</p>
+      {sub && <p className="text-sm text-slate-500">{sub}</p>}
     </div>
   )
 }
