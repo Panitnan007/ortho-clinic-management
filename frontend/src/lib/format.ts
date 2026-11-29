@@ -53,8 +53,16 @@ export const appointmentStatusLabel: Record<AppointmentStatus, string> = {
   CANCELLED: 'ยกเลิก',
 }
 
-/** Down payment as a share of the price: 8000 of 38000 → "21%" */
-export const downPercent = (down: number, total: number) => (total > 0 ? `${Math.round((down / total) * 100)}%` : '0%')
+/**
+ * Down payment as a share of the price, one decimal when it isn't whole:
+ * 20000 of 120000 → "16.7%", 24000 of 120000 → "20%". Rounding to a whole number would read as
+ * 17%, which suggests 20,400 — so the decimal stays.
+ */
+export const downPercent = (down: number, total: number) => {
+  if (!(total > 0)) return '0%'
+  const pct = Math.round((down / total) * 1000) / 10
+  return `${Number.isInteger(pct) ? pct : pct.toFixed(1)}%`
+}
 
 export const paymentMethodLabel: Record<'CASH' | 'TRANSFER' | 'CARD', string> = {
   CASH: 'เงินสด',
