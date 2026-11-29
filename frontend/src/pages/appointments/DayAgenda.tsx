@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react'
 import { appointmentStatusLabel, dayjs, fmtTime } from '@/lib/format'
 import type { Appointment } from '@/lib/types'
 import { Avatar, Status, cx } from '@/components/ui'
-import { statusTone } from './shared'
+import { fmtDuration, statusTone } from './shared'
 
 type Dayjs = ReturnType<typeof dayjs>
 
@@ -180,7 +180,11 @@ function AgendaItem({ a, showDentist, onOpen }: { a: Appointment; showDentist: b
     >
       <div className="num pt-2.5 text-right leading-tight">
         <div className={cx('font-semibold', done ? 'text-slate-400' : 'text-slate-900 dark:text-white')}>{fmtTime(a.startAt)}</div>
-        <div className="text-[0.8rem] text-slate-400">{minutes} นาที</div>
+        {/* start – end, so the booked range reads without arithmetic */}
+        <div className={cx('text-[0.9rem]', done ? 'text-slate-400' : 'text-slate-600 dark:text-slate-300')}>
+          <span aria-hidden>–</span>
+          <span className="sr-only">ถึง</span> {fmtTime(a.endAt)}
+        </div>
       </div>
       <div
         className={cx(
@@ -199,7 +203,7 @@ function AgendaItem({ a, showDentist, onOpen }: { a: Appointment; showDentist: b
             {a.patient.nickname && <span className="font-normal text-slate-500"> ({a.patient.nickname})</span>}
           </p>
           <p className="truncate text-sm text-slate-500">
-            {[showDentist && a.dentist.fullName, a.reason].filter(Boolean).join(' · ') || `${fmtTime(a.startAt)}–${fmtTime(a.endAt)} น.`}
+            {[fmtDuration(minutes), showDentist && a.dentist.fullName, a.reason].filter(Boolean).join(' · ')}
           </p>
         </div>
         <div className="hidden shrink-0 sm:block">
