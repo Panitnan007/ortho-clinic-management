@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, FilePlus2, Receipt as ReceiptIcon, Wallet } from 'lucide-react'
 import { dayjs, downPercent, fmtDate, fmtDateTime, fmtMoney, paymentMethodLabel, planStatusLabel, planTypeLabel } from '@/lib/format'
@@ -13,7 +13,7 @@ import { outstandingItems, usePatientBilling } from './shared'
  * A patient's money in one place: balance, what's owed (in payment order), extra charges and receipts.
  * Used by the billing page and by the patient's history page.
  */
-export function PatientBillingPanel({ patientId }: { patientId: number }) {
+export function PatientBillingPanel({ patientId, autoPay }: { patientId: number; autoPay?: boolean }) {
   const { can } = useAuth()
   const navigate = useNavigate()
   const { data: billing, isLoading } = usePatientBilling(patientId)
@@ -21,6 +21,15 @@ export function PatientBillingPanel({ patientId }: { patientId: number }) {
   const [charging, setCharging] = useState(false)
   const cashier = can('ADMIN', 'STAFF')
   const canCharge = can('ADMIN', 'STAFF', 'DENTIST')
+
+  // Open the payment form once when arriving with ?pay=1
+  const autoOpened = useRef(false)
+  useEffect(() => {
+    if (autoPay && cashier && billing && billing.summary.outstanding > 0 && !autoOpened.current) {
+      autoOpened.current = true
+      setPaying(true)
+    }
+  }, [autoPay, cashier, billing])
 
   if (isLoading) return <Spinner />
   if (!billing) return <EmptyState title="ไม่พบข้อมูลการเงิน" />

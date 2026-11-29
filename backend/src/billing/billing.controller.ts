@@ -19,6 +19,13 @@ export class BillingController {
     return this.billing.patientBilling(patientId);
   }
 
+  /** Installments and extra charges due today and not yet paid. */
+  @Roles(Role.ADMIN, Role.STAFF)
+  @Get('billing/due-today')
+  dueToday() {
+    return this.billing.dueToday();
+  }
+
   /** Overdue installments across all patients, oldest first. */
   @Roles(Role.ADMIN, Role.STAFF)
   @Get('billing/overdue')

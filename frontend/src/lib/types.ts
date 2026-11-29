@@ -200,6 +200,14 @@ export interface PatientBilling {
   payments: PaymentRow[]
 }
 
+export interface DueTodayRow {
+  kind: 'INSTALLMENT' | 'CHARGE'
+  id: number
+  label: string
+  patient: PatientRef & { phone: string }
+  outstanding: number
+}
+
 export interface OverdueRow {
   installmentId: number
   seq: number

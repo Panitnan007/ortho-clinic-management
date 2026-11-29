@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, CalendarCheck, ChevronRight, Wallet } from 'lucide-react'
 import { api } from '@/lib/api'
 import { dayjs, fmtMoney, fmtPhone, fmtTime, paymentMethodLabel } from '@/lib/format'
-import type { OverdueRow, PatientRef, PaymentListRow } from '@/lib/types'
-import { Avatar, Card, CardHeader, EmptyState, PageHeader, Spinner, Tag } from '@/components/ui'
+import type { DueTodayRow, OverdueRow, PatientRef, PaymentListRow } from '@/lib/types'
+import { Avatar, Button, Card, CardHeader, EmptyState, PageHeader, Spinner, Tag } from '@/components/ui'
 import { PatientPicker } from '@/components/PatientPicker'
 import { PatientBillingPanel } from './PatientBillingPanel'
 import { usePatientBilling } from './shared'
@@ -14,6 +14,19 @@ import { usePatientBilling } from './shared'
 export function BillingPage() {
   const navigate = useNavigate()
   const open = (p: PatientRef | null) => p && navigate(`/billing/patients/${p.id}`)
+
+  const dueToday = useQuery({ queryKey: ['overdue', 'today'], queryFn: () => api.get<DueTodayRow[]>('/billing/due-today').then((r) => r.data) })
+  // One row per patient with what falls due today
+  const todayByPatient = useMemo(() => {
+    const m = new Map<number, { patient: DueTodayRow['patient']; items: DueTodayRow[]; amount: number }>()
+    for (const r of dueToday.data ?? []) {
+      const cur = m.get(r.patient.id) ?? { patient: r.patient, items: [], amount: 0 }
+      cur.items.push(r)
+      cur.amount = Math.round((cur.amount + r.outstanding) * 100) / 100
+      m.set(r.patient.id, cur)
+    }
+    return [...m.values()]
+  }, [dueToday.data])
 
   const overdue = useQuery({ queryKey: ['overdue'], queryFn: () => api.get<OverdueRow[]>('/billing/overdue').then((r) => r.data) })
   const todayStart = dayjs().startOf('day')
@@ -47,6 +60,47 @@ export function BillingPage() {
         <div className="max-w-xl">
           <PatientPicker value={null} onChange={open} />
         </div>
+      </Card>
+
+      {/* Due today: collect and print a receipt right away */}
+      <Card className="mb-5">
+        <CardHeader
+          title={
+            <span className="inline-flex items-center gap-2">
+              <CalendarCheck className="size-5 text-amber-600 dark:text-amber-400" /> ครบกำหนดชำระวันนี้
+            </span>
+          }
+          actions={todayByPatient.length > 0 && <Tag tone="amber"><span className="num">{todayByPatient.length} คน · {fmtMoney(todayByPatient.reduce((s, r) => s + r.amount, 0))}</span></Tag>}
+        />
+        {dueToday.isLoading ? (
+          <Spinner />
+        ) : !todayByPatient.length ? (
+          <EmptyState title="วันนี้ไม่มีรายการครบกำหนด" />
+        ) : (
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            {todayByPatient.map((r, i) => (
+              <li key={r.patient.id} style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }} className="num flex animate-row-in flex-wrap items-center gap-3 px-4 py-3">
+                <Avatar first={r.patient.firstName} last={r.patient.lastName} />
+                <button onClick={() => open(r.patient)} className="min-w-[11rem] flex-1 text-left leading-snug">
+                  <span className="block truncate font-medium text-slate-900 hover:text-brand-700 dark:text-slate-100 dark:hover:text-brand-300">
+                    {r.patient.firstName} {r.patient.lastName}
+                    {r.patient.nickname && <span className="font-normal text-slate-500"> ({r.patient.nickname})</span>}
+                  </span>
+                  <span className="block truncate text-sm text-slate-500">
+                    <span className="font-mono">{r.patient.hn}</span> · {r.items.map((it) => it.label).join(', ')}
+                  </span>
+                </button>
+                {/* wraps under the name on phones */}
+                <div className="ml-auto flex items-center gap-3">
+                  <span className="font-semibold text-slate-900 dark:text-white">{fmtMoney(r.amount)}</span>
+                  <Button className="h-9 px-3 text-sm" onClick={() => navigate(`/billing/patients/${r.patient.id}?pay=1`)}>
+                    <Wallet className="size-4" /> รับชำระ
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -123,6 +177,8 @@ export function BillingPage() {
 /** /billing/patients/:id */
 export function PatientBillingPage() {
   const id = Number(useParams().id)
+  // ?pay=1 (from "รับชำระ" on the billing page) opens the payment form straight away
+  const [params] = useSearchParams()
   const { data } = usePatientBilling(id)
   const p = data?.patient
   return (
@@ -145,7 +201,7 @@ export function PatientBillingPage() {
           </div>
         </div>
       )}
-      <PatientBillingPanel patientId={id} />
+      <PatientBillingPanel patientId={id} autoPay={params.get('pay') === '1'} />
     </>
   )
 }

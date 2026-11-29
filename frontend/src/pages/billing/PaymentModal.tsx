@@ -29,13 +29,19 @@ export function PaymentModal({ open, onClose, billing, onPaid }: { open: boolean
 
   // Presets: what's overdue, overdue + the next item due, everything
   const presets = useMemo(() => {
+    const round = (n: number) => Math.round(n * 100) / 100
     const list: { label: string; amount: number }[] = []
-    if (s.overdueAmount > 0) list.push({ label: 'ยอดเกินกำหนด', amount: s.overdueAmount })
-    const next = items.find((i) => !i.overdue)
-    if (next) list.push({ label: s.overdueAmount > 0 ? `+ ${next.label}` : next.label, amount: Math.round((s.overdueAmount + next.outstanding) * 100) / 100 })
-    if (!list.some((p) => p.amount === s.outstanding)) list.push({ label: 'ชำระทั้งหมด', amount: s.outstanding })
+    const add = (label: string, amount: number) => amount > 0 && !list.some((p) => p.amount === amount) && list.push({ label, amount: round(amount) })
+    // Everything due up to today (overdue + due today) comes first: that's what the desk collects
+    const dueNow = round(items.filter((i) => i.dueDate <= today).reduce((sum, i) => sum + i.outstanding, 0))
+    const dueToday = items.filter((i) => i.dueDate === today)
+    if (dueToday.length) add(s.overdueAmount > 0 ? 'ค้าง + ครบกำหนดวันนี้' : dueToday.length > 1 ? 'ครบกำหนดวันนี้' : dueToday[0].label, dueNow)
+    add('ยอดเกินกำหนด', s.overdueAmount)
+    const next = items.find((i) => i.dueDate > today)
+    if (next) add(dueNow > 0 ? `+ ${next.label}` : next.label, dueNow + next.outstanding)
+    add('ชำระทั้งหมด', s.outstanding)
     return list
-  }, [items, s])
+  }, [items, s, today])
 
   const [amountText, setAmountText] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('CASH')

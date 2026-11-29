@@ -133,6 +133,46 @@ export class BillingService {
     };
   }
 
+  /**
+   * Everything falling due today and not yet paid — installments (active plans) and extra charges —
+   * so the front desk can collect and print a receipt the same day.
+   */
+  async dueToday() {
+    const today = new Date(todayInBangkok());
+    const [installments, charges] = await Promise.all([
+      this.prisma.installment.findMany({
+        where: {
+          dueDate: today,
+          paidAmount: { lt: this.prisma.installment.fields.amount },
+          plan: { status: { not: PlanStatus.CANCELLED } },
+        },
+        include: { plan: { select: { id: true, type: true, installmentCount: true, patient: { select: patientSelect } } } },
+        orderBy: { id: 'asc' },
+      }),
+      this.prisma.charge.findMany({
+        where: { chargeDate: today, paidAmount: { lt: this.prisma.charge.fields.amount } },
+        include: { patient: { select: patientSelect } },
+        orderBy: { id: 'asc' },
+      }),
+    ]);
+    return [
+      ...installments.map((i) => ({
+        kind: 'INSTALLMENT' as const,
+        id: i.id,
+        label: i.seq === 0 ? `เงินดาวน์ ${PLAN_TYPE_LABEL[i.plan.type]}` : `งวดที่ ${i.seq}/${i.plan.installmentCount} ${PLAN_TYPE_LABEL[i.plan.type]}`,
+        patient: i.plan.patient,
+        outstanding: bahtOf(satangOf(i.amount) - satangOf(i.paidAmount)),
+      })),
+      ...charges.map((c) => ({
+        kind: 'CHARGE' as const,
+        id: c.id,
+        label: c.description,
+        patient: c.patient,
+        outstanding: bahtOf(satangOf(c.amount) - satangOf(c.paidAmount)),
+      })),
+    ];
+  }
+
   /** Installments past their due date and not fully paid, across all patients (cancelled plans excluded). */
   async overdue() {
     const today = new Date(todayInBangkok());
