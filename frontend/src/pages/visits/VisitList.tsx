@@ -1,0 +1,38 @@
+import { CalendarClock } from 'lucide-react'
+import { appointmentStatusLabel, dayjs, fmtTime, planTypeLabel } from '@/lib/format'
+import type { Visit } from '@/lib/types'
+import { EmptyState, Spinner, Status } from '@/components/ui'
+import { statusTone } from '../appointments/shared'
+
+/** Treatment history as a vertical timeline, newest first. */
+export function VisitList({ visits, loading, showPlan }: { visits: Visit[] | undefined; loading?: boolean; showPlan?: boolean }) {
+  if (loading) return <Spinner />
+  if (!visits?.length) return <EmptyState title="ยังไม่มีบันทึกการรักษา" />
+
+  return (
+    <ol className="relative space-y-5 border-l-2 border-slate-200 pl-5 dark:border-slate-800">
+      {visits.map((v, i) => (
+        <li key={v.id} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }} className="relative animate-row-in">
+          {/* timeline dot */}
+          <span className="absolute top-1.5 -left-[1.6rem] size-3 rounded-full border-2 border-white bg-brand-600 dark:border-slate-900 dark:bg-brand-400" aria-hidden />
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <p className="num font-semibold text-slate-900 dark:text-white">{dayjs(v.visitDate).format('ddd D MMM BBBB · HH:mm')} น.</p>
+            <p className="text-sm text-slate-500">
+              {v.dentist.fullName}
+              {showPlan && v.plan && ` · ${planTypeLabel[v.plan.type]}`}
+            </p>
+          </div>
+          <p className="mt-1 text-slate-800 dark:text-slate-200">{v.procedures}</p>
+          {v.notes && <p className="mt-1 text-[0.95rem] whitespace-pre-line text-slate-600 [overflow-wrap:anywhere] dark:text-slate-400">{v.notes}</p>}
+          {v.nextAppointment && (
+            <p className="num mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-slate-100 px-2.5 py-1 text-sm dark:bg-slate-800">
+              <CalendarClock className="size-4 text-slate-500" />
+              นัดครั้งถัดไป {dayjs(v.nextAppointment.startAt).format('ddd D MMM')} {fmtTime(v.nextAppointment.startAt)}–{fmtTime(v.nextAppointment.endAt)} น.
+              <Status tone={statusTone[v.nextAppointment.status]}>{appointmentStatusLabel[v.nextAppointment.status]}</Status>
+            </p>
+          )}
+        </li>
+      ))}
+    </ol>
+  )
+}

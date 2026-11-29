@@ -85,7 +85,7 @@ export function PatientDetailPage() {
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <Card className="self-start">
           <CardHeader title="ข้อมูลพื้นฐาน" />
           <dl className="divide-y divide-slate-100 text-[0.95rem] dark:divide-slate-800">

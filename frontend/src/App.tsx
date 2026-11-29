@@ -7,6 +7,8 @@ import { LoginPage } from '@/pages/LoginPage'
 import { PatientsPage } from '@/pages/patients/PatientsPage'
 import { PatientDetailPage } from '@/pages/patients/PatientDetailPage'
 import { AppointmentsPage } from '@/pages/appointments/AppointmentsPage'
+import { PlansPage } from '@/pages/treatments/PlansPage'
+import { PlanDetailPage } from '@/pages/treatments/PlanDetailPage'
 
 /** Redirects to /login when signed out, and away from pages the role may not open. */
 function RequireAuth({ roles }: { roles?: Role[] }) {
@@ -33,7 +35,8 @@ export default function App() {
           <Route path="patients" element={<PatientsPage />} />
           <Route path="patients/:id" element={<PatientDetailPage />} />
           <Route element={<RequireAuth roles={['ADMIN', 'DENTIST']} />}>
-            <Route path="treatments" element={<ComingSoon title="แผนการรักษา" />} />
+            <Route path="treatments" element={<PlansPage />} />
+            <Route path="treatments/:id" element={<PlanDetailPage />} />
           </Route>
           <Route element={<RequireAuth roles={['ADMIN', 'STAFF']} />}>
             <Route path="billing" element={<ComingSoon title="การเงิน" />} />

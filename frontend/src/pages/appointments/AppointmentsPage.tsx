@@ -18,6 +18,7 @@ import { AppointmentFormModal, type AppointmentDraft } from './AppointmentFormMo
 import { AppointmentDetailModal } from './AppointmentDetailModal'
 import { DayAgenda, WeekStrip, startOfWeek } from './DayAgenda'
 import { MonthPicker } from './MonthPicker'
+import { VisitFormModal } from '../visits/VisitFormModal'
 import { CLINIC_HOURS, statusEventClass, statusTone, useDentists } from './shared'
 
 type View = 'day' | 'week'
@@ -52,6 +53,7 @@ export function AppointmentsPage() {
   const [rescheduling, setRescheduling] = useState<Appointment | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [monthOpen, setMonthOpen] = useState(false)
+  const [visitFor, setVisitFor] = useState<Appointment | null>(null)
 
   const effectiveView: View = phone ? 'day' : view
   const weekStart = startOfWeek(day)
@@ -267,7 +269,12 @@ export function AppointmentsPage() {
           setSelectedId(null)
           setRescheduling(a)
         }}
+        onRecordVisit={(a) => {
+          setSelectedId(null)
+          setVisitFor(a)
+        }}
       />
+      <VisitFormModal open={!!visitFor} onClose={() => setVisitFor(null)} patient={visitFor?.patient ?? null} appointment={visitFor} />
     </>
   )
 }

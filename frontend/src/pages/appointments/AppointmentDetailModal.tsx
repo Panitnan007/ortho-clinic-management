@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, Check, Phone, UserCheck, UserX, X } from 'lucide-react'
+import { CalendarClock, Check, ClipboardPlus, Phone, UserCheck, UserX, X } from 'lucide-react'
 import { api, errorMessage } from '@/lib/api'
 import { appointmentStatusLabel, dayjs, fmtPhone, fmtTime } from '@/lib/format'
 import type { Appointment, AppointmentStatus } from '@/lib/types'
@@ -20,10 +20,13 @@ export function AppointmentDetailModal({
   appointment: a,
   onClose,
   onReschedule,
+  onRecordVisit,
 }: {
   appointment: Appointment | null
   onClose: () => void
   onReschedule: (a: Appointment) => void
+  /** Dentists/admins record the visit straight from the appointment */
+  onRecordVisit?: (a: Appointment) => void
 }) {
   const qc = useQueryClient()
   const { can } = useAuth()
@@ -107,6 +110,12 @@ export function AppointmentDetailModal({
               </>
             )}
           </dl>
+
+          {can('ADMIN', 'DENTIST') && onRecordVisit && (upcoming || a.status === 'ARRIVED') && !cancelling && (
+            <Button className="w-full" onClick={() => onRecordVisit(a)}>
+              <ClipboardPlus className="size-4" /> บันทึกการรักษา
+            </Button>
+          )}
 
           {manage && upcoming && !cancelling && (
             <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
