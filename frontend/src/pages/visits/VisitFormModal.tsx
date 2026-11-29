@@ -117,10 +117,11 @@ export function VisitFormModal({
     },
   })
 
-  const addProcedure = (p: string) =>
+  /** Chips toggle: a second click removes the procedure from the text */
+  const toggleProcedure = (p: string) =>
     setProcedures((cur) => {
       const parts = cur.split(/,\s*/).map((s) => s.trim()).filter(Boolean)
-      return parts.includes(p) ? cur : [...parts, p].join(', ')
+      return (parts.includes(p) ? parts.filter((x) => x !== p) : [...parts, p]).join(', ')
     })
 
   function onSubmit(e: FormEvent) {
@@ -181,12 +182,13 @@ export function VisitFormModal({
         <Field label="หัตถการที่ทำ" required error={submitted && !procedures.trim() ? 'กรุณาระบุหัตถการ' : undefined}>
           <div className="mb-2 flex flex-wrap gap-1.5">
             {COMMON_PROCEDURES.map((p) => {
-              const on = procedures.split(/,\s*/).includes(p)
+              const on = procedures.split(/,\s*/).map((s) => s.trim()).includes(p)
               return (
                 <button
                   key={p}
                   type="button"
-                  onClick={() => addProcedure(p)}
+                  aria-pressed={on}
+                  onClick={() => toggleProcedure(p)}
                   className={cx(
                     'rounded-full border px-3 py-1 text-sm transition-[background-color,border-color,color,transform] duration-150 active:scale-95',
                     on
