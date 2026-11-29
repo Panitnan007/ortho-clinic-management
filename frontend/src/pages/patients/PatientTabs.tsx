@@ -101,10 +101,11 @@ function AppointmentRows({ items, onOpen }: { items: Appointment[]; onOpen: (a: 
         return (
           <li key={a.id} style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }} className="animate-row-in">
             <button onClick={() => onOpen(a)} className="num flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
-              {/* date block */}
-              <span className="w-12 shrink-0 rounded-md bg-slate-100 py-1 text-center leading-tight dark:bg-slate-800">
+              {/* date block: month, day, Buddhist-era year (history spans years, e.g. ธ.ค. 2568 then พ.ย. 2569) */}
+              <span className="w-14 shrink-0 rounded-md bg-slate-100 py-1 text-center leading-tight dark:bg-slate-800">
                 <span className="block text-[0.75rem] text-slate-500">{dayjs(a.startAt).format('MMM')}</span>
                 <span className="block text-lg font-semibold text-slate-900 dark:text-white">{dayjs(a.startAt).date()}</span>
+                <span className="block text-[0.75rem] text-slate-500">{dayjs(a.startAt).format('BBBB')}</span>
               </span>
               <span className={cx('min-w-0 flex-1 leading-snug', a.status === 'CANCELLED' && 'opacity-60')}>
                 <span className={cx('block font-medium text-slate-900 dark:text-slate-100', a.status === 'CANCELLED' && 'line-through')}>
@@ -114,8 +115,12 @@ function AppointmentRows({ items, onOpen }: { items: Appointment[]; onOpen: (a: 
                 <span className="block truncate text-sm text-slate-500">
                   {[a.dentist.fullName, a.reason, a.cancelReason && `เหตุผลที่ยกเลิก: ${a.cancelReason}`].filter(Boolean).join(' · ')}
                 </span>
+                {/* phones: status on its own line so the time keeps the full width */}
+                <span className="mt-0.5 block sm:hidden">
+                  <Status tone={statusTone[a.status]}>{appointmentStatusLabel[a.status]}</Status>
+                </span>
               </span>
-              <span className="shrink-0">
+              <span className="hidden shrink-0 sm:block">
                 <Status tone={statusTone[a.status]}>{appointmentStatusLabel[a.status]}</Status>
               </span>
             </button>
