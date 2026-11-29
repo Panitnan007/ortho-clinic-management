@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, Check, ClipboardPlus, Phone, UserCheck, UserX, X } from 'lucide-react'
+import { CalendarClock, Check, ChevronRight, ClipboardPlus, Phone, UserCheck, UserX, X } from 'lucide-react'
 import { api, errorMessage } from '@/lib/api'
 import { appointmentStatusLabel, dayjs, fmtPhone, fmtTime } from '@/lib/format'
 import type { Appointment, AppointmentStatus } from '@/lib/types'
 import { useAuth } from '@/auth/AuthContext'
 import { Alert, Avatar, Button, Field, Modal, Status, Textarea } from '@/components/ui'
 import { toast } from '@/components/toast'
+import { VisitViewModal } from '../visits/VisitViewModal'
 import { statusTone } from './shared'
 
 const ACTION_MESSAGE: Partial<Record<AppointmentStatus, string>> = {
@@ -32,6 +33,7 @@ export function AppointmentDetailModal({
   const { can } = useAuth()
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
+  const [viewingVisit, setViewingVisit] = useState<number | null>(null)
 
   useEffect(() => {
     setCancelling(false)
@@ -59,7 +61,9 @@ export function AppointmentDetailModal({
   const started = a && !dayjs(a.startAt).isAfter(dayjs())
 
   return (
-    <Modal open={!!a} onClose={onClose} title="รายละเอียดนัดหมาย">
+    <>
+    {/* while the record is open on top, Esc / backdrop close only the record */}
+    <Modal open={!!a} onClose={viewingVisit ? () => {} : onClose} title="รายละเอียดนัดหมาย">
       {a && (
         <div className="space-y-5">
           {error && <Alert>{errorMessage(error)}</Alert>}
@@ -112,9 +116,18 @@ export function AppointmentDetailModal({
           </dl>
 
           {a.visit ? (
-            <p className="flex items-center justify-center gap-1.5 rounded-md bg-emerald-50 py-2 text-sm font-medium text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
-              <ClipboardPlus className="size-4" /> บันทึกการรักษาของนัดนี้แล้ว
-            </p>
+            <button
+              type="button"
+              onClick={() => setViewingVisit(a.visit!.id)}
+              className="flex w-full items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 transition-colors hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <ClipboardPlus className="size-4" /> บันทึกการรักษาของนัดนี้แล้ว
+              </span>
+              <span className="inline-flex items-center gap-1">
+                ดู / แก้ไข <ChevronRight className="size-4" />
+              </span>
+            </button>
           ) : (
             can('ADMIN', 'DENTIST') &&
             onRecordVisit &&
@@ -172,5 +185,7 @@ export function AppointmentDetailModal({
         </div>
       )}
     </Modal>
+    <VisitViewModal visitId={viewingVisit} onClose={() => setViewingVisit(null)} />
+    </>
   )
 }

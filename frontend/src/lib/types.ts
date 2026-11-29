@@ -133,6 +133,7 @@ export interface Visit {
   procedures: string
   notes: string | null
   createdAt: string
+  updatedAt: string
   patient: Omit<PatientRef, 'phone'>
   dentist: Dentist
   plan: { id: number; type: PlanType; title: string | null; status: PlanStatus } | null

@@ -1,15 +1,20 @@
-import { CalendarClock } from 'lucide-react'
+import { useState } from 'react'
+import { CalendarClock, ChevronRight } from 'lucide-react'
 import { appointmentStatusLabel, dayjs, fmtTime, planTypeLabel } from '@/lib/format'
 import type { Visit } from '@/lib/types'
 import { EmptyState, Spinner, Status } from '@/components/ui'
 import { statusTone } from '../appointments/shared'
+import { VisitViewModal } from './VisitViewModal'
 
 /** Treatment history as a vertical timeline, newest first. */
 export function VisitList({ visits, loading, showPlan }: { visits: Visit[] | undefined; loading?: boolean; showPlan?: boolean }) {
+  // Tapping an entry opens it for reading / editing
+  const [open, setOpen] = useState<number | null>(null)
   if (loading) return <Spinner />
   if (!visits?.length) return <EmptyState title="ยังไม่มีบันทึกการรักษา" />
 
   return (
+    <>
     <ol className="relative space-y-5 border-l-2 border-slate-200 pl-5 dark:border-slate-800">
       {visits.map((v, i) => (
         <li key={v.id} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }} className="relative animate-row-in">
@@ -22,7 +27,12 @@ export function VisitList({ visits, loading, showPlan }: { visits: Visit[] | und
               {showPlan && v.plan && ` · ${planTypeLabel[v.plan.type]}`}
             </p>
           </div>
-          <p className="mt-1 text-slate-800 dark:text-slate-200">{v.procedures}</p>
+          <button type="button" onClick={() => setOpen(v.id)} className="group mt-1 flex w-full items-start justify-between gap-2 rounded-md text-left text-slate-800 hover:text-brand-700 dark:text-slate-200 dark:hover:text-brand-300">
+            <span>{v.procedures}</span>
+            <span className="inline-flex shrink-0 items-center text-sm text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-300">
+              ดู / แก้ไข <ChevronRight className="size-4" />
+            </span>
+          </button>
           {v.notes && <p className="mt-1 text-[0.95rem] whitespace-pre-line text-slate-600 [overflow-wrap:anywhere] dark:text-slate-400">{v.notes}</p>}
           {v.nextAppointment && (
             <p className="num mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-slate-100 px-2.5 py-1 text-sm dark:bg-slate-800">
@@ -34,5 +44,7 @@ export function VisitList({ visits, loading, showPlan }: { visits: Visit[] | und
         </li>
       ))}
     </ol>
+    <VisitViewModal visitId={open} onClose={() => setOpen(null)} />
+    </>
   )
 }
