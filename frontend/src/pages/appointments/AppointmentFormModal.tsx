@@ -122,7 +122,7 @@ export function AppointmentFormModal({
           </Select>
         </Field>
 
-        <SlotFields slot={slot} onChange={setSlot} availability={availability} />
+        <SlotFields slot={slot} onChange={setSlot} availability={availability} dentistId={dentistId} excludeId={appointment?.id} />
 
         {!isReschedule && (
           <>

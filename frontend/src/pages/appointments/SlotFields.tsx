@@ -3,7 +3,8 @@ import { dayjs, fmtTime } from '@/lib/format'
 import { Alert, Field } from '@/components/ui'
 import { Select } from '@/components/Select'
 import { DatePicker } from '@/components/DatePicker'
-import { CLINIC_HOURS, TIME_SLOTS, endTimeOptions, fmtDuration, toMinutes, useAvailability } from './shared'
+import { CLINIC_HOURS, TIME_SLOTS, endTimeOptions, fmtDuration, toMinutes, useAvailability, useDentists } from './shared'
+import { SlotPlanner } from './SlotPlanner'
 
 /** A bookable slot as the form edits it: calendar date, start "HH:mm", length in minutes. */
 export interface Slot {
@@ -28,12 +29,18 @@ export function SlotFields({
   onChange,
   availability,
   label = 'เวลานัด',
+  dentistId,
+  excludeId,
 }: {
   slot: Slot
   onChange: (s: Slot) => void
   availability: ReturnType<typeof useAvailability>
   label?: string
+  /** When known, a planner shows the dentist's free times for the week */
+  dentistId?: number | ''
+  excludeId?: number
 }) {
+  const { data: dentists = [] } = useDentists()
   const start = slotStart(slot)
   const end = start?.add(slot.duration, 'minute')
   const inPast = !!start && start.isBefore(dayjs())
@@ -44,6 +51,20 @@ export function SlotFields({
       <Field label="วันที่" required error={inPast ? 'ไม่สามารถนัดย้อนหลังได้' : undefined}>
         <DatePicker value={slot.date} min={dayjs().format('YYYY-MM-DD')} onChange={(date) => onChange({ ...slot, date })} format="dddd D MMMM BBBB" closedSundays aria-label="วันที่นัด" aria-invalid={inPast} />
       </Field>
+
+      {dentistId ? (
+        <SlotPlanner
+          dentistId={dentistId}
+          dentistName={dentists.find((d) => d.id === dentistId)?.fullName}
+          date={slot.date}
+          time={slot.time}
+          duration={slot.duration}
+          excludeId={excludeId}
+          onPick={(date, time) => onChange({ ...slot, date, time, duration: Math.min(slot.duration, toMinutes(CLINIC_HOURS.end) - toMinutes(time)) })}
+        />
+      ) : (
+        <p className="text-sm text-slate-500">เลือกทันตแพทย์เพื่อดูเวลาว่าง</p>
+      )}
 
       {/* Start – end, so the booked range reads at a glance */}
       <fieldset>

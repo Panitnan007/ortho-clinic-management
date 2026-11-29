@@ -341,7 +341,7 @@ export function VisitFormModal({
           </label>
           {bookNext && (
             <div className="mt-4 animate-fade-in space-y-4">
-              <SlotFields slot={slot} onChange={setSlot} availability={availability} label="เวลานัดครั้งถัดไป" />
+              <SlotFields slot={slot} onChange={setSlot} availability={availability} label="เวลานัดครั้งถัดไป" dentistId={effectiveDentist} />
             </div>
           )}
         </div>
