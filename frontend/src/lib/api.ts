@@ -1,30 +1,23 @@
 import axios, { AxiosError } from 'axios'
 
-const TOKEN_KEY = 'ortho.token'
 export const AUTH_EXPIRED_EVENT = 'auth:expired'
 
-export const tokenStore = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
-}
+// Builds before the session cookie kept the token in localStorage; remove any copy left behind
+localStorage.removeItem('ortho.token')
 
-export const api = axios.create({ baseURL: import.meta.env.VITE_API_URL ?? '/api' })
-
-api.interceptors.request.use((config) => {
-  const token = tokenStore.get()
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
-})
+/**
+ * The session lives in an httpOnly cookie set by POST /auth/login: page scripts never see the token,
+ * the browser attaches it to every API call (`withCredentials` also covers the Live Server build on another port).
+ */
+export const api = axios.create({ baseURL: import.meta.env.VITE_API_URL ?? '/api', withCredentials: true })
 
 api.interceptors.response.use(
   (res) => res,
   (error: AxiosError) => {
-    // Expired or invalid token anywhere except the login call itself → AuthProvider signs out,
+    // Expired or missing session anywhere except the auth calls themselves → AuthProvider signs out,
     // and the route guard sends the user to the login page (works with both router modes).
-    // (login: wrong password; logout: the session is ending anyway)
-    if (error.response?.status === 401 && !/\/auth\/(login|logout)/.test(error.config?.url ?? '')) {
-      tokenStore.clear()
+    // (login: wrong password; logout: the session is ending anyway; me: "not signed in yet" at start-up)
+    if (error.response?.status === 401 && !/\/auth\/(login|logout|me)/.test(error.config?.url ?? '')) {
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
     }
     return Promise.reject(error)

@@ -9,6 +9,6 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': '/src' } },
   server: {
-    proxy: { '/api': 'http://localhost:3000' },
+    proxy: { '/api': process.env.API_PROXY ?? 'http://localhost:3000' },
   },
 }))

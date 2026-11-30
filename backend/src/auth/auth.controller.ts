@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Ip, Post, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Ip, Post, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, PasswordHasher, Public, TokenService } from '@nestjs/authentication';
 import { IsNotEmpty, IsString } from 'class-validator';
@@ -6,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthUser } from './auth.types.js';
 import { LoginAttempts } from './login-attempts.js';
 import { LoginThrottlerGuard } from './login-throttler.guard.js';
+import { clearSessionCookie, setSessionCookie } from './session-cookie.js';
 
 class LoginDto {
   /** @example staff */
@@ -34,7 +36,7 @@ export class AuthController {
   @UseGuards(LoginThrottlerGuard)
   @Post('login')
   @HttpCode(200)
-  async login(@Body() body: LoginDto, @Ip() ip: string) {
+  async login(@Body() body: LoginDto, @Ip() ip: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     // 5 wrong passwords in a row for this account from this IP → locked for 15 minutes (429)
     const attemptKey = LoginAttempts.key(ip, body.username);
     this.attempts.assertAllowed(attemptKey);
@@ -51,6 +53,9 @@ export class AuthController {
     this.attempts.clear(attemptKey);
 
     const { accessToken, expiresIn } = await this.tokens.issue(String(found.id), { method: 'password' });
+    // The web app keeps the token in an httpOnly cookie that page scripts can't read (XSS can't steal it).
+    // It is also returned in the body for API clients such as Swagger "Authorize".
+    setSessionCookie(req, res, accessToken, expiresIn);
     const user: AuthUser = {
       id: found.id,
       username: found.username,
@@ -68,11 +73,13 @@ export class AuthController {
   }
 
   /**
-   * Stateless JWT: the client discards its token. Kept as an endpoint so the API contract
-   * stays the same if server-side revocation is added later.
+   * Clears the session cookie. The JWT itself is stateless and expires on its own (JWT_EXPIRES_IN);
+   * public so a browser with an already-expired cookie can still clear it.
    */
-  @ApiBearerAuth()
+  @Public()
   @Post('logout')
   @HttpCode(204)
-  logout() {}
+  logout(@Res({ passthrough: true }) res: Response) {
+    clearSessionCookie(res);
+  }
 }

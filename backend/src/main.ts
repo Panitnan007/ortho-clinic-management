@@ -6,6 +6,7 @@ import { PrismaExceptionFilter } from './common/prisma-exception.filter.js';
 import { thaiValidationPipe } from './common/validation.js';
 import { ThaiHttpExceptionFilter } from './common/thai-http.filter.js';
 import { setupSwagger } from './common/swagger.js';
+import { sessionCookieAsBearer } from './auth/session-cookie.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -14,7 +15,9 @@ async function bootstrap() {
   if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
 
   app.setGlobalPrefix('api');
-  app.enableCors({ origin: process.env.CORS_ORIGIN?.split(',') ?? true });
+  // credentials: the web app's session cookie (Live Server on another port is still the same site)
+  app.enableCors({ origin: process.env.CORS_ORIGIN?.split(',') ?? true, credentials: true });
+  app.use(sessionCookieAsBearer);
   // Same options as before (whitelist, reject unknown fields, transform), with Thai error messages
   app.useGlobalPipes(thaiValidationPipe());
   // Prisma errors (unique, overlap, not found) and framework HTTP errors both answer in Thai

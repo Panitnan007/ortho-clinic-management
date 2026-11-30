@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { AUTH_EXPIRED_EVENT, api, tokenStore } from '@/lib/api'
+import { AUTH_EXPIRED_EVENT, api } from '@/lib/api'
 import type { AuthUser, Role } from '@/lib/types'
 
 interface AuthState {
@@ -15,15 +15,14 @@ const AuthContext = createContext<AuthState | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
-  const [loading, setLoading] = useState(() => !!tokenStore.get())
+  const [loading, setLoading] = useState(true)
 
-  // Restore the session from a saved token
+  // Restore the session: the httpOnly cookie isn't visible to scripts, so ask the API who we are
   useEffect(() => {
-    if (!tokenStore.get()) return
     api
       .get<AuthUser>('/auth/me')
       .then((r) => setUser(r.data))
-      .catch(() => tokenStore.clear())
+      .catch(() => setUser(null))
       .finally(() => setLoading(false))
   }, [])
 
@@ -35,20 +34,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(async (username: string, password: string) => {
-    const { data } = await api.post<{ accessToken: string; user: AuthUser }>('/auth/login', { username, password })
-    tokenStore.set(data.accessToken)
+    // The response also sets the session cookie; the token in the body is for API clients and is ignored here
+    const { data } = await api.post<{ user: AuthUser }>('/auth/login', { username, password })
     setUser(data.user)
     return data.user
   }, [])
 
   const logout = useCallback(() => {
-    // Send the token explicitly: the request interceptor runs after this function has already cleared it,
-    // and a 401 from a token-less logout used to fire the "session expired" handler late — wiping the token
-    // of whoever had signed in again in the meantime.
-    const token = tokenStore.get()
-    if (token) api.post('/auth/logout', null, { headers: { Authorization: `Bearer ${token}` } }).catch(() => undefined)
-    tokenStore.clear()
-    setUser(null)
+    // The API clears the cookie. Wait for it before showing the login page, so a late "clear cookie"
+    // response can never wipe the session of whoever signs in next. (A 401 here is ignored, see lib/api.ts.)
+    api
+      .post('/auth/logout')
+      .catch(() => undefined)
+      .finally(() => setUser(null))
   }, [])
 
   const can = useCallback((...roles: Role[]) => !!user && roles.includes(user.role), [user])
