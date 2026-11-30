@@ -32,7 +32,10 @@ const NAV: { section: string; items: NavItem[] }[] = [
   },
   {
     section: 'ตั้งค่า',
-    items: [{ to: '/users', roles: ['ADMIN'] }],
+    items: [
+      { to: '/users', roles: ['ADMIN'] },
+      { to: '/audit', roles: ['ADMIN'] },
+    ],
   },
 ]
 

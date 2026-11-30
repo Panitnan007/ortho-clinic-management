@@ -10,6 +10,7 @@ export const AREA_ROLES: { prefix: string; roles: Role[] }[] = [
   { prefix: '/billing', roles: ['ADMIN', 'STAFF'] },
   { prefix: '/notifications', roles: ['ADMIN', 'STAFF'] },
   { prefix: '/users', roles: ['ADMIN'] },
+  { prefix: '/audit', roles: ['ADMIN'] },
 ]
 
 export const rolesFor = (prefix: string) => AREA_ROLES.find((a) => a.prefix === prefix)!.roles

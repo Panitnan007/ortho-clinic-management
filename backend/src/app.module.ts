@@ -11,6 +11,7 @@ import { BillingModule } from './billing/billing.module.js';
 import { VisitsModule } from './visits/visits.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { AuditModule } from './audit/audit.module.js';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
     VisitsModule,
     DashboardModule,
     NotificationsModule,
+    AuditModule,
   ],
 })
 export class AppModule {}

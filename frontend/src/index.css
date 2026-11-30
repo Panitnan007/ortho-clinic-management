@@ -66,6 +66,7 @@ body {
 [data-accent="violet"]  { --accent: #7c5cd6; }
 [data-accent="emerald"] { --accent: #138a5e; }
 [data-accent="rose"]    { --accent: #d1456b; }
+[data-accent="cyan"]    { --accent: #0e7f95; }
 .dark [data-accent="indigo"]  { --accent: #9ea3f5; }
 .dark [data-accent="sky"]     { --accent: #6cc4ef; }
 .dark [data-accent="teal"]    { --accent: #5fd0c2; }
@@ -73,6 +74,7 @@ body {
 .dark [data-accent="violet"]  { --accent: #b9a2f5; }
 .dark [data-accent="emerald"] { --accent: #6fd3a5; }
 .dark [data-accent="rose"]    { --accent: #f29bb1; }
+.dark [data-accent="cyan"]    { --accent: #67cfe0; }
 
 /* Numbers line up in tables and money columns */
 .num { font-variant-numeric: tabular-nums; }

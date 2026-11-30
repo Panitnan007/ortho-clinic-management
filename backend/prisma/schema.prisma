@@ -68,6 +68,7 @@ model User {
   chargesCreated      Charge[]
   paymentsVoided      Payment[]       @relation("VoidedPayments")
   chargesVoided       Charge[]        @relation("VoidedCharges")
+  auditLogs           AuditLog[]
 
   @@map("users")
 }
@@ -310,4 +311,28 @@ model Counter {
   value Int    @default(0)
 
   @@map("counters")
+}
+
+// ─────────────────────────── Audit log ───────────────────────────
+// Who changed what, and when: every successful create / update / cancel through the API, plus sign-ins
+// (including failed ones). Written by AuditInterceptor; read-only for admins. Never edited or deleted.
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?     @map("user_id")
+  username  String?  // kept even if the user is renamed later; for a failed sign-in, the name that was typed
+  action    String   // stable key, e.g. "payment.void"
+  label     String   // Thai description shown to people, e.g. "ยกเลิกใบเสร็จ"
+  method    String
+  path      String
+  entityId  Int?     @map("entity_id")
+  detail    String?  // short human-readable summary, e.g. "RC6911-00004 · 500.00 บาท · เหตุผล: บันทึกยอดผิด"
+  status    Int
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
 }

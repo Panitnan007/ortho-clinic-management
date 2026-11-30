@@ -1,10 +1,10 @@
-import { BellRing, CalendarDays, ClipboardList, LayoutDashboard, UserCog, Users, Wallet } from 'lucide-react'
+import { BellRing, CalendarDays, ClipboardList, History, LayoutDashboard, UserCog, Users, Wallet } from 'lucide-react'
 
 /**
  * Each page has its own soft accent colour, so the menu icon, the page title badge and the card headings
  * tell at a glance which part of the system you are in. Colours are defined in index.css (`[data-accent]`).
  */
-export type Accent = 'indigo' | 'sky' | 'teal' | 'amber' | 'violet' | 'emerald' | 'rose'
+export type Accent = 'indigo' | 'sky' | 'teal' | 'amber' | 'violet' | 'emerald' | 'rose' | 'cyan'
 
 export const PAGES = {
   '/': { label: 'ภาพรวม', icon: LayoutDashboard, accent: 'indigo' },
@@ -14,6 +14,7 @@ export const PAGES = {
   '/treatments': { label: 'แผนการรักษา', icon: ClipboardList, accent: 'violet' },
   '/billing': { label: 'รับชำระเงิน', icon: Wallet, accent: 'emerald' },
   '/users': { label: 'ผู้ใช้งานระบบ', icon: UserCog, accent: 'rose' },
+  '/audit': { label: 'ประวัติการใช้งาน', icon: History, accent: 'cyan' },
 } as const satisfies Record<string, { label: string; icon: typeof Users; accent: Accent }>
 
 export type PagePath = keyof typeof PAGES
