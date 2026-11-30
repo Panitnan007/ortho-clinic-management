@@ -6,6 +6,8 @@ export interface AuthUser {
   username: string;
   fullName: string;
   role: Role;
+  /** PATIENT accounts only: the patient whose portal this is */
+  patientId: number | null;
 }
 
 declare module '@nestjs/authentication' {

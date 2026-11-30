@@ -53,6 +53,20 @@ async function seedPatients() {
   }
 }
 
+/**
+ * A patient-portal account for the demo: patient1 → ธนกร (HN000002), who has upcoming appointments,
+ * overdue installments and receipts. Upsert, so it is also added to a database seeded before the portal existed.
+ */
+async function seedPortalAccount() {
+  const patient = await prisma.patient.findUnique({ where: { hn: 'HN000002' } });
+  if (!patient) return;
+  await prisma.user.upsert({
+    where: { username: 'patient1' },
+    update: {},
+    create: { username: 'patient1', fullName: `${patient.firstName} ${patient.lastName}`, role: 'PATIENT', patientId: patient.id, passwordHash: await hasher.hash('password123') },
+  });
+}
+
 // ─── Appointments around "today", so the calendar and dashboard always have something to show ───
 
 /** YYYY-MM-DD in Bangkok, `offset` days from today */
@@ -376,6 +390,7 @@ async function seedPlans() {
 async function main() {
   await seedUsers();
   await seedPatients();
+  await seedPortalAccount();
   await seedAppointments();
   await seedPlans();
   console.log('Seed complete');

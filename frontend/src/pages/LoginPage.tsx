@@ -3,13 +3,14 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import type { AuthUser } from '@/lib/types'
 import { errorMessage } from '@/lib/api'
-import { canOpen } from '@/lib/access'
+import { canOpen, homeOf } from '@/lib/access'
 import { Alert, Button, Field, Input, Logo } from '@/components/ui'
 
 const DEMO_ACCOUNTS = [
   { username: 'admin', role: 'ผู้ดูแลระบบ', note: 'เห็นทุกเมนู' },
   { username: 'dentist1', role: 'ทันตแพทย์', note: 'บันทึกการรักษา' },
   { username: 'staff', role: 'เจ้าหน้าที่', note: 'นัดหมาย / รับชำระเงิน' },
+  { username: 'patient1', role: 'คนไข้', note: 'พอร์ทัล: นัดและยอดค้างของตัวเอง' },
 ]
 
 export function LoginPage() {
@@ -22,8 +23,8 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
 
   // Back to the page that asked for a login — unless this account's role can't open it (e.g. admin signed out
-  // on /notifications and a dentist signs in): then the dashboard.
-  const target = (role: AuthUser['role']) => (canOpen(from, role) ? from : '/')
+  // on /notifications and a dentist signs in): then that role's home (dashboard, or the patient portal).
+  const target = (role: AuthUser['role']) => (from !== '/' && canOpen(from, role) ? from : homeOf(role))
 
   if (user) return <Navigate to={target(user.role)} replace />
 

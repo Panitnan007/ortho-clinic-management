@@ -1,8 +1,9 @@
 import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiConflictResponse, ApiTags, PartialType } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiConflictResponse, ApiTags, OmitType, PartialType } from '@nestjs/swagger';
 import { CurrentUser, PasswordHasher } from '@nestjs/authentication';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Roles } from '../auth/roles.js';
@@ -23,9 +24,12 @@ class CreateUserDto {
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'กรุณากรอกชื่อ-นามสกุล' }) @MaxLength(100) fullName: string;
 
   @IsEnum(Role, { message: 'บทบาทไม่ถูกต้อง' }) role: Role;
+
+  /** Required for role PATIENT: the patient whose portal this account opens */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) patientId?: number;
 }
 
-class UpdateUserDto extends PartialType(CreateUserDto) {
+class UpdateUserDto extends PartialType(OmitType(CreateUserDto, ['patientId'] as const)) {
   @IsOptional() @IsBoolean() isActive?: boolean;
 }
 
@@ -37,6 +41,7 @@ const publicFields = {
   isActive: true,
   createdAt: true,
   updatedAt: true,
+  patient: { select: { id: true, hn: true, firstName: true, lastName: true } },
 } as const;
 
 @ApiTags('Users')
@@ -70,9 +75,15 @@ export class UsersController {
   @ApiConflictResponse({ description: 'Username already taken' })
   @Post()
   async create(@Body() dto: CreateUserDto) {
-    const { password, ...rest } = dto;
+    const { password, patientId, ...rest } = dto;
+    // A patient account opens exactly one patient's portal; staff accounts are never linked to a patient
+    if (dto.role === Role.PATIENT) {
+      if (!patientId) throw new BadRequestException('บัญชีคนไข้ต้องเลือกคนไข้ที่จะเชื่อม');
+      if (!(await this.prisma.patient.count({ where: { id: patientId } }))) throw new NotFoundException('ไม่พบข้อมูลคนไข้');
+      if (await this.prisma.user.count({ where: { patientId } })) throw new BadRequestException('คนไข้รายนี้มีบัญชีพอร์ทัลอยู่แล้ว');
+    }
     return this.prisma.user.create({
-      data: { ...rest, passwordHash: await this.passwordHasher.hash(password) },
+      data: { ...rest, patientId: dto.role === Role.PATIENT ? patientId : null, passwordHash: await this.passwordHasher.hash(password) },
       select: publicFields,
     });
   }
@@ -95,6 +106,10 @@ export class UsersController {
       if (admins <= 1) throw new BadRequestException('ต้องมีผู้ดูแลระบบที่ใช้งานอยู่อย่างน้อย 1 คน');
     }
     if (dto.isActive === false && id === me.id) throw new BadRequestException('ไม่สามารถปิดบัญชีของตัวเองได้');
+    // Staff ↔ patient would leave a portal account without a patient, or a staff account tied to one
+    if (dto.role !== undefined && (dto.role === Role.PATIENT) !== (target.role === Role.PATIENT)) {
+      throw new BadRequestException('เปลี่ยนบัญชีคนไข้เป็นบัญชีพนักงาน (หรือกลับกัน) ไม่ได้ กรุณาสร้างบัญชีใหม่');
+    }
 
     const { password, ...rest } = dto;
     return this.prisma.user.update({

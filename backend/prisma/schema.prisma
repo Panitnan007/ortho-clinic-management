@@ -19,6 +19,7 @@ enum Role {
   ADMIN
   DENTIST
   STAFF
+  PATIENT // patient portal: sees only their own appointments and balance
 }
 
 enum AppointmentStatus {
@@ -59,6 +60,9 @@ model User {
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
+  // Set only for PATIENT accounts: whose portal this is (one account per patient)
+  patientId    Int?     @unique @map("patient_id")
+  patient      Patient? @relation(fields: [patientId], references: [id])
 
   appointments        Appointment[]   @relation("DentistAppointments")
   createdAppointments Appointment[]   @relation("CreatedAppointments")
@@ -96,6 +100,7 @@ model Patient {
   visits       Visit[]
   charges      Charge[]
   payments     Payment[]
+  portalUser   User?
 
   @@index([phone])
   @@index([firstName, lastName])

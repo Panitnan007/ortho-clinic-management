@@ -1,10 +1,12 @@
-export type Role = 'ADMIN' | 'DENTIST' | 'STAFF'
+export type Role = 'ADMIN' | 'DENTIST' | 'STAFF' | 'PATIENT'
 
 export interface AuthUser {
   id: number
   username: string
   fullName: string
   role: Role
+  /** PATIENT accounts only: whose portal this is */
+  patientId: number | null
 }
 
 export type PlanType = 'METAL' | 'CLEAR' | 'RETAINER'

@@ -8,6 +8,7 @@ import type { AuthUser } from './auth.types.js';
 import { LoginAttempts } from './login-attempts.js';
 import { LoginThrottlerGuard } from './login-throttler.guard.js';
 import { clearSessionCookie, setSessionCookie } from './session-cookie.js';
+import { ALL_ROLES, Roles } from './roles.js';
 
 class LoginDto {
   /** @example staff */
@@ -61,12 +62,14 @@ export class AuthController {
       username: found.username,
       fullName: found.fullName,
       role: found.role,
+      patientId: found.patientId,
     };
     return { accessToken, expiresIn, user };
   }
 
   /** The current signed-in user (used by the frontend to restore the session). */
   @ApiBearerAuth()
+  @Roles(...ALL_ROLES)
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return user;

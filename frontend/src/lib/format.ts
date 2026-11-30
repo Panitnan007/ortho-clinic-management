@@ -30,6 +30,7 @@ export const roleLabel: Record<Role, string> = {
   ADMIN: 'ผู้ดูแลระบบ',
   DENTIST: 'ทันตแพทย์',
   STAFF: 'เจ้าหน้าที่',
+  PATIENT: 'คนไข้',
 }
 
 export const planTypeLabel: Record<PlanType, string> = {

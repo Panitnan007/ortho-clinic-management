@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Eye, EyeOff, KeyRound, Pencil, Plus, Power, ShieldCheck, Stethoscope, UserRound } from 'lucide-react'
+import { Eye, EyeOff, HeartHandshake, KeyRound, Pencil, Plus, Power, ShieldCheck, Stethoscope, UserRound } from 'lucide-react'
 import { api, errorMessage } from '@/lib/api'
 import { fmtDate, roleLabel } from '@/lib/format'
-import type { Role } from '@/lib/types'
+import type { PatientRef, Role } from '@/lib/types'
+import { PatientPicker } from '@/components/PatientPicker'
 import { useAuth } from '@/auth/AuthContext'
 import { Alert, Avatar, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Spinner, Tag, cx } from '@/components/ui'
 import { toast } from '@/components/toast'
@@ -16,6 +17,8 @@ interface UserRow {
   isActive: boolean
   createdAt: string
   updatedAt: string
+  /** PATIENT accounts: the patient whose portal it opens */
+  patient: { id: number; hn: string; firstName: string; lastName: string } | null
 }
 
 /** What each role can do — shown when choosing one, so admins don't guess */
@@ -23,8 +26,9 @@ const ROLES: { key: Role; icon: typeof ShieldCheck; can: string }[] = [
   { key: 'ADMIN', icon: ShieldCheck, can: 'ทุกเมนู รวมถึงจัดการผู้ใช้' },
   { key: 'DENTIST', icon: Stethoscope, can: 'นัดหมาย แผนการรักษา บันทึกการรักษา' },
   { key: 'STAFF', icon: UserRound, can: 'คนไข้ นัดหมาย รับชำระเงิน' },
+  { key: 'PATIENT', icon: HeartHandshake, can: 'พอร์ทัลคนไข้: ดูนัดและยอดค้างของตัวเอง' },
 ]
-const roleTone: Record<Role, 'blue' | 'green' | 'amber'> = { ADMIN: 'blue', DENTIST: 'green', STAFF: 'amber' }
+const roleTone: Record<Role, 'blue' | 'green' | 'amber' | 'gray'> = { ADMIN: 'blue', DENTIST: 'green', STAFF: 'amber', PATIENT: 'gray' }
 
 export function UsersPage() {
   const { user: me } = useAuth()
@@ -57,7 +61,7 @@ export function UsersPage() {
         }
       />
 
-      <div className="mb-5 grid grid-cols-3 gap-3">
+      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         {counts.map(({ key, icon: Icon, n, can }) => (
           <Card key={key} className="p-4">
             <p className="flex items-center gap-1.5 text-sm text-slate-500">
@@ -92,6 +96,11 @@ export function UsersPage() {
                     <p className="num text-sm text-slate-500">
                       <span className="font-mono">{u.username}</span> · สร้างเมื่อ {fmtDate(u.createdAt)}
                     </p>
+                    {u.patient && (
+                      <p className="num text-sm text-slate-500">
+                        พอร์ทัลของ {u.patient.firstName} {u.patient.lastName} <span className="font-mono">({u.patient.hn})</span>
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <Tag tone={roleTone[u.role]}>{roleLabel[u.role]}</Tag>
@@ -157,6 +166,7 @@ function UserFormModal({ user, onClose }: { user: UserRow | 'new' | null; onClos
   const [username, setUsername] = useState('')
   const [fullName, setFullName] = useState('')
   const [role, setRole] = useState<Role>('STAFF')
+  const [patient, setPatient] = useState<PatientRef | null>(null)
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
   const [resetPw, setResetPw] = useState(false)
@@ -167,6 +177,7 @@ function UserFormModal({ user, onClose }: { user: UserRow | 'new' | null; onClos
     setUsername(existing?.username ?? '')
     setFullName(existing?.fullName ?? '')
     setRole(existing?.role ?? 'STAFF')
+    setPatient(null)
     setPassword('')
     setShowPw(false)
     setResetPw(false)
@@ -179,7 +190,10 @@ function UserFormModal({ user, onClose }: { user: UserRow | 'new' | null; onClos
     username: isNew && !/^[a-z0-9._-]{3,30}$/.test(username.trim().toLowerCase()) ? 'ใช้ a–z, 0–9, . _ - ความยาว 3–30 ตัวอักษร' : undefined,
     fullName: !fullName.trim() ? 'กรุณากรอกชื่อ-นามสกุล' : undefined,
     password: wantsPassword && password.length < 8 ? 'อย่างน้อย 8 ตัวอักษร' : undefined,
+    patient: isNew && role === 'PATIENT' && !patient ? 'กรุณาเลือกคนไข้ที่จะเชื่อมกับบัญชีนี้' : undefined,
   }
+  // An account stays a patient account or a staff account: switching between them isn't allowed
+  const roleChoices = isNew ? ROLES : ROLES.filter((r) => (r.key === 'PATIENT') === (existing?.role === 'PATIENT'))
   const invalid = Object.values(errors).some(Boolean)
   const self = existing?.id === me?.id
 
@@ -187,6 +201,7 @@ function UserFormModal({ user, onClose }: { user: UserRow | 'new' | null; onClos
     mutationFn: () => {
       const body: Record<string, unknown> = { fullName: fullName.trim(), role }
       if (wantsPassword) body.password = password
+      if (isNew && role === 'PATIENT') body.patientId = patient?.id
       return isNew
         ? api.post<UserRow>('/users', { ...body, username: username.trim().toLowerCase() }).then((r) => r.data)
         : api.patch<UserRow>(`/users/${existing!.id}`, body).then((r) => r.data)
@@ -235,8 +250,8 @@ function UserFormModal({ user, onClose }: { user: UserRow | 'new' | null; onClos
         </Field>
 
         <Field label="บทบาท" required>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {ROLES.map(({ key, icon: Icon, can }) => (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {roleChoices.map(({ key, icon: Icon, can }) => (
               <button
                 key={key}
                 type="button"
@@ -259,6 +274,19 @@ function UserFormModal({ user, onClose }: { user: UserRow | 'new' | null; onClos
           </div>
           {self && <p className="mt-1.5 text-sm text-slate-500">เปลี่ยนบทบาทของตัวเองไม่ได้ เพื่อกันไม่ให้ล็อกตัวเองออกจากระบบ</p>}
         </Field>
+
+        {isNew && role === 'PATIENT' && (
+          <Field label="คนไข้ที่ใช้บัญชีนี้" required error={submitted ? errors.patient : undefined} hint="คนไข้จะเห็นเฉพาะนัดหมายและยอดค้างชำระของตัวเอง">
+            <PatientPicker
+              value={patient}
+              onChange={(p) => {
+                setPatient(p)
+                if (p && !fullName.trim()) setFullName(`${p.firstName} ${p.lastName}`)
+              }}
+              invalid={submitted && !!errors.patient}
+            />
+          </Field>
+        )}
 
         {!isNew && !resetPw ? (
           <Button type="button" variant="secondary" onClick={() => setResetPw(true)}>

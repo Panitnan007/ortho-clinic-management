@@ -3,6 +3,7 @@ import { useAuth } from '@/auth/AuthContext'
 import type { Role } from '@/lib/types'
 import { Layout } from '@/components/Layout'
 import { rolesFor } from '@/lib/access'
+import { PortalPage } from '@/pages/portal/PortalPage'
 import { EmptyState, Spinner } from '@/components/ui'
 import { LoginPage } from '@/pages/LoginPage'
 import { PatientsPage } from '@/pages/patients/PatientsPage'
@@ -23,6 +24,8 @@ function RequireAuth({ roles }: { roles?: Role[] }) {
   const location = useLocation()
   if (loading) return <Spinner className="min-h-screen items-center" />
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  // Patients have their own portal; the clinic screens are never shown to them
+  if (user.role === 'PATIENT' && !roles?.includes('PATIENT')) return <Navigate to="/portal" replace />
   if (roles && !can(...roles)) return <EmptyState title="คุณไม่มีสิทธิ์เข้าถึงหน้านี้" />
   return <Outlet />
 }
@@ -32,6 +35,10 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route element={<RequireAuth roles={['PATIENT']} />}>
+        <Route path="portal" element={<PortalPage />} />
+        <Route path="portal/receipts/:id" element={<ReceiptPage portal />} />
+      </Route>
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route index element={<DashboardPage />} />

@@ -13,14 +13,15 @@ import { VoidModal } from './VoidModal'
  * Printable receipt (ใบเสร็จรับเงิน). Always black on white, like paper, even in dark mode.
  * "Print / save as PDF" uses the browser's print dialog; the page is laid out for A5.
  */
-export function ReceiptPage() {
+export function ReceiptPage({ portal }: { portal?: boolean }) {
   const id = Number(useParams().id)
   const navigate = useNavigate()
   const { can } = useAuth()
   const [voiding, setVoiding] = useState(false)
   const { data: r, isLoading, isError } = useQuery({
-    queryKey: ['receipt', id],
-    queryFn: () => api.get<Receipt>(`/payments/${id}/receipt`).then((res) => res.data),
+    queryKey: ['receipt', id, portal],
+    // A patient reads their own receipts through the portal API
+    queryFn: () => api.get<Receipt>(portal ? `/portal/receipts/${id}` : `/payments/${id}/receipt`).then((res) => res.data),
   })
 
   if (isLoading) return <Spinner />
@@ -28,21 +29,23 @@ export function ReceiptPage() {
 
   const p = r.patient
   return (
-    <>
+    <div className={portal ? 'min-h-screen bg-slate-100 px-4 py-6 dark:bg-slate-950 print:bg-white print:p-0' : undefined}>
       <div className="mx-auto mb-4 flex max-w-[40rem] flex-wrap items-center justify-between gap-2 print:hidden">
         <button onClick={() => navigate(-1)} className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600">
           <ArrowLeft className="size-4" /> ย้อนกลับ
         </button>
         <div className="flex flex-wrap gap-2">
           {/* Cancelling a receipt is an admin decision */}
-          {can('ADMIN') && !r.voided && (
+          {!portal && can('ADMIN') && !r.voided && (
             <Button variant="secondary" className="hover:border-rose-300 hover:text-rose-700" onClick={() => setVoiding(true)}>
               <Ban className="size-4" /> ยกเลิกใบเสร็จ
             </Button>
           )}
-          <Link to={`/billing/patients/${p.id}`}>
-            <Button variant="secondary">ข้อมูลการเงินคนไข้</Button>
-          </Link>
+          {!portal && (
+            <Link to={`/billing/patients/${p.id}`}>
+              <Button variant="secondary">ข้อมูลการเงินคนไข้</Button>
+            </Link>
+          )}
           <Button onClick={() => window.print()}>
             <Printer className="size-4" /> พิมพ์ / บันทึก PDF
           </Button>
@@ -164,6 +167,6 @@ export function ReceiptPage() {
         consequence="ทุกงวดหรือรายการที่ใบเสร็จนี้ชำระ จะกลับเป็นยอดค้างชำระอีกครั้ง และไม่นับเป็นรายได้"
         endpoint={`/payments/${r.id}/void`}
       />
-    </>
+    </div>
   )
 }

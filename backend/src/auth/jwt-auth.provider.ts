@@ -22,7 +22,7 @@ export class JwtAuthProvider extends JwtBearerProvider<AuthUser> {
     if (!Number.isInteger(id)) return null;
     return this.prisma.user.findFirst({
       where: { id, isActive: true },
-      select: { id: true, username: true, fullName: true, role: true },
+      select: { id: true, username: true, fullName: true, role: true, patientId: true },
     });
   }
 }
