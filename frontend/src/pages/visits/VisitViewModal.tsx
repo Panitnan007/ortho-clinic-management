@@ -9,6 +9,7 @@ import { Alert, Button, Field, Modal, Spinner, Status, Textarea, cx } from '@/co
 import { toast } from '@/components/toast'
 import { statusTone } from '../appointments/shared'
 import { COMMON_PROCEDURES } from '../treatments/shared'
+import { AttachmentGallery } from './Attachments'
 
 /**
  * Read a treatment record, and — for the dentist who wrote it or an admin — correct its
@@ -154,6 +155,7 @@ export function VisitViewModal({ visitId, onClose }: { visitId: number | null; o
                   {v.notes || 'ไม่มีหมายเหตุ'}
                 </p>
               </section>
+              <AttachmentGallery visit={v} canEdit={canEdit} />
               {v.nextAppointment && (
                 <p className="num inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-slate-100 px-3 py-1.5 text-sm dark:bg-slate-800">
                   <CalendarClock className="size-4 text-slate-500" />

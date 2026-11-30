@@ -19,6 +19,9 @@ function translate(message: string, status: number): string {
   if (/numeric string is expected/i.test(message)) return 'รหัสอ้างอิงต้องเป็นตัวเลข';
   if (/^Cannot (GET|POST|PATCH|PUT|DELETE)/.test(message)) return 'ไม่พบ API นี้';
   if (/Unexpected token|JSON/i.test(message)) return 'รูปแบบข้อมูล (JSON) ไม่ถูกต้อง';
+  // File uploads (multer limits)
+  if (/File too large/i.test(message)) return 'ไฟล์มีขนาดใหญ่เกิน 10 MB';
+  if (/Too many files|Unexpected field/i.test(message)) return 'แนบไฟล์ได้ครั้งละไม่เกิน 6 ไฟล์';
   return BY_STATUS[status] ?? 'เกิดข้อผิดพลาด กรุณาลองใหม่';
 }
 

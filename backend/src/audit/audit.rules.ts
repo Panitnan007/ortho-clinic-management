@@ -67,6 +67,11 @@ function personName(o: Obj | undefined): string | undefined {
  * "RC6911-00004 · คุณธนกร ศรีสวัสดิ์ · 500.00 บาท · เหตุผล: บันทึกยอดผิด". Never includes passwords.
  */
 export function describe(body: unknown, response: unknown): string | null {
+  // An upload answers with the list of stored files
+  if (Array.isArray(response)) {
+    const names = response.map((f) => str(obj(f)?.fileName)).filter(Boolean);
+    return names.length ? `${names.length} ไฟล์: ${names.join(', ')}`.slice(0, 500) : null;
+  }
   const b = obj(body) ?? {};
   const r = obj(response) ?? {};
   const patient = obj(r.patient) ?? (str(r.hn) ? r : undefined);

@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { CalendarClock, ChevronRight } from 'lucide-react'
+import { CalendarClock, ChevronRight, FileText } from 'lucide-react'
 import { appointmentStatusLabel, dayjs, fmtTime, planTypeLabel } from '@/lib/format'
 import type { Visit } from '@/lib/types'
 import { EmptyState, Spinner, Status } from '@/components/ui'
 import { statusTone } from '../appointments/shared'
 import { VisitViewModal } from './VisitViewModal'
+import { attachmentUrl } from './Attachments'
 
 /** Treatment history as a vertical timeline, newest first. */
 export function VisitList({ visits, loading, showPlan }: { visits: Visit[] | undefined; loading?: boolean; showPlan?: boolean }) {
@@ -34,6 +35,21 @@ export function VisitList({ visits, loading, showPlan }: { visits: Visit[] | und
             </span>
           </button>
           {v.notes && <p className="mt-1 text-[0.95rem] whitespace-pre-line text-slate-600 [overflow-wrap:anywhere] dark:text-slate-400">{v.notes}</p>}
+          {/* Photos / X-rays at a glance; tap to open the record */}
+          {v.attachments.length > 0 && (
+            <button type="button" onClick={() => setOpen(v.id)} className="mt-2 flex items-center gap-1.5" aria-label={`ไฟล์แนบ ${v.attachments.length} ไฟล์`}>
+              {v.attachments.slice(0, 4).map((a) =>
+                a.mimeType.startsWith('image/') ? (
+                  <img key={a.id} src={attachmentUrl(a.id)} alt={a.fileName} loading="lazy" className="size-12 rounded-md border border-slate-200 object-cover dark:border-slate-700" />
+                ) : (
+                  <span key={a.id} className="grid size-12 place-items-center rounded-md border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+                    <FileText className="size-5 text-slate-400" />
+                  </span>
+                ),
+              )}
+              {v.attachments.length > 4 && <span className="num text-sm text-slate-500">+{v.attachments.length - 4}</span>}
+            </button>
+          )}
           {v.nextAppointment && (
             <p className="num mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-slate-100 px-2.5 py-1 text-sm dark:bg-slate-800">
               <CalendarClock className="size-4 text-slate-500" />

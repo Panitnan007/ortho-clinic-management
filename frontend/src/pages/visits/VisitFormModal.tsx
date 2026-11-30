@@ -13,6 +13,7 @@ import { SlotFields, slotFrom, slotStart, type Slot } from '../appointments/Slot
 import { COMMON_PROCEDURES } from '../treatments/shared'
 import { PlanFormModal } from '../treatments/PlanFormModal'
 import { CHARGE_PRESETS } from '../billing/ChargeModal'
+import { PendingAttachments, uploadAttachments } from './Attachments'
 
 type ChargeRow = { description: string; amount: string }
 const validAmount = (s: string) => /^\d+(\.\d{0,2})?$/.test(s.replace(/,/g, '')) && Number(s.replace(/,/g, '')) > 0
@@ -59,6 +60,8 @@ export function VisitFormModal({
   const [planSel, setPlanSel] = useState<number | ''>('')
   const [charges, setCharges] = useState<ChargeRow[]>([])
   const [creatingPlan, setCreatingPlan] = useState(false)
+  /** Photos / X-rays to attach once the record is saved */
+  const [files, setFiles] = useState<File[]>([])
   const formRef = useRef<HTMLFormElement>(null)
   /** The form scrolls inside the modal: bring the first problem into view so a failed save is never silent */
   const revealProblem = () =>
@@ -99,6 +102,7 @@ export function VisitFormModal({
     setNotes('')
     setBookNext(true)
     setCharges([])
+    setFiles([])
     const anchor = base ? dayjs(base.startAt) : dayjs().hour(10).minute(0)
     setSlot(slotFrom(defaultNext(anchor), base ? dayjs(base.endAt).diff(base.startAt, 'minute') : 30))
     setSubmitted(false)
@@ -138,7 +142,17 @@ export function VisitFormModal({
       toast.error(errorMessage(e))
       revealProblem()
     },
-    onSuccess: (v) => {
+    onSuccess: async (v) => {
+      // The record is saved; attach the chosen files to it. A failed upload doesn't undo the record:
+      // the dentist can add the files again from the record itself.
+      let uploaded = 0
+      if (files.length) {
+        try {
+          uploaded = (await uploadAttachments(v.id, files)).length
+        } catch (e) {
+          toast.error(`บันทึกการรักษาแล้ว แต่แนบไฟล์ไม่สำเร็จ: ${errorMessage(e)} — เปิดบันทึกการรักษาเพื่อแนบใหม่`)
+        }
+      }
       qc.invalidateQueries({ queryKey: ['visits'] })
       qc.invalidateQueries({ queryKey: ['appointments'] })
       qc.invalidateQueries({ queryKey: ['plan'] })
@@ -147,6 +161,7 @@ export function VisitFormModal({
       const parts = ['บันทึกการรักษาแล้ว']
       if (v.nextAppointment) parts.push(`นัดครั้งถัดไป ${dayjs(v.nextAppointment.startAt).format('D MMM HH:mm')} น.`)
       if (charges.length) parts.push(`ค่าใช้จ่าย ${fmtMoney(chargeTotal)} บาท`)
+      if (uploaded) parts.push(`แนบไฟล์ ${uploaded} ไฟล์`)
       toast.success(parts.join(' · '))
       onClose()
     },
@@ -278,6 +293,8 @@ export function VisitFormModal({
         <Field label="หมายเหตุทันตแพทย์">
           <Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="ความคืบหน้า สิ่งที่ต้องติดตาม คำแนะนำคนไข้" maxLength={4000} />
         </Field>
+
+        <PendingAttachments files={files} onChange={setFiles} />
 
         {/* Extra charges billed at this visit */}
         <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">

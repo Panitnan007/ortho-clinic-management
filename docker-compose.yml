@@ -33,6 +33,10 @@ services:
       TRUST_PROXY: 1
       CORS_ORIGIN: http://localhost:8080
       TZ: Asia/Bangkok
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      # tooth photos / X-ray films attached to treatment records
+      - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -48,3 +52,4 @@ services:
 
 volumes:
   db-data:
+  uploads:
