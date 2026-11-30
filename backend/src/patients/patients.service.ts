@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CounterService } from '../prisma/counter.service.js';
@@ -37,12 +37,41 @@ export class PatientsService {
     return patient;
   }
 
-  create(dto: CreatePatientDto) {
+  async create({ confirmDuplicate, ...dto }: CreatePatientDto) {
+    const phone = normalizePhone(dto.phone);
+    if (!confirmDuplicate) {
+      const duplicates = await this.possibleDuplicates(phone, dto.firstName, dto.lastName);
+      if (duplicates.length) {
+        throw new ConflictException({
+          message: `พบคนไข้ที่อาจเป็นคนเดียวกัน ${duplicates.length} ราย (เบอร์โทรหรือชื่อ-นามสกุลตรงกัน)`,
+          errorCode: 'DUPLICATE_PATIENT',
+          duplicates,
+        });
+      }
+    }
     return this.prisma.$transaction(async (tx) => {
       const hn = await this.counters.nextHn(tx);
       return tx.patient.create({
-        data: { ...dto, hn, phone: normalizePhone(dto.phone), birthDate: new Date(dto.birthDate) },
+        data: { ...dto, hn, phone, birthDate: new Date(dto.birthDate) },
       });
+    });
+  }
+
+  /** Same phone number, or the same first + last name (ignoring case and surrounding spaces). */
+  private possibleDuplicates(phone: string, firstName: string, lastName: string) {
+    return this.prisma.patient.findMany({
+      where: {
+        OR: [
+          { phone },
+          {
+            firstName: { equals: firstName.trim(), mode: 'insensitive' },
+            lastName: { equals: lastName.trim(), mode: 'insensitive' },
+          },
+        ],
+      },
+      select: { id: true, hn: true, firstName: true, lastName: true, nickname: true, phone: true, birthDate: true },
+      orderBy: { id: 'asc' },
+      take: 5,
     });
   }
 
