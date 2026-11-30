@@ -14,6 +14,8 @@ erDiagram
     users |o--o{ charges : "ยกเลิกค่าใช้จ่าย"
     users |o--o{ audit_logs : "ทำรายการ"
     users |o--o| patients : "บัญชีพอร์ทัลคนไข้"
+    patients ||--o{ portal_activations : "รหัสเปิดใช้งาน"
+    users |o--o{ portal_activations : "ออกรหัส"
 
     patients ||--o{ appointments : "มีนัด"
     patients ||--o{ treatment_plans : "มีแผน"
@@ -148,6 +150,16 @@ erDiagram
         string key PK "HN, RCyymm"
         int value
     }
+    portal_activations {
+        int id PK
+        int patient_id FK
+        string code_hash "เก็บแค่ hash"
+        timestamptz expires_at "7 วัน"
+        int attempts "ผิดได้ 5 ครั้ง"
+        timestamptz used_at
+        timestamptz revoked_at
+        int created_by_id FK
+    }
     audit_logs {
         int id PK
         int user_id FK
@@ -174,5 +186,6 @@ erDiagram
 | HN / เลขใบเสร็จไม่ซ้ำ | `UNIQUE` + ตาราง `counters` เพิ่มเลขแบบ atomic |
 | 1 นัด มีบันทึกการรักษาได้ครั้งเดียว | `UNIQUE (appointment_id)` บน `visits` |
 | คนไข้ 1 คนมีบัญชีพอร์ทัลได้ 1 บัญชี | `UNIQUE (patient_id)` บน `users` |
+| รหัสเปิดใช้งานใช้ได้ครั้งเดียว | ตั้ง `used_at` แบบมีเงื่อนไข `WHERE used_at IS NULL` จึงใช้ซ้ำพร้อมกันไม่ได้ ออกรหัสใหม่แล้วรหัสเดิมถูกตั้ง `revoked_at` |
 | ใบเสร็จ / ค่าใช้จ่ายที่ยกเลิก ไม่ถูกลบ | เก็บ `voided_at`, `void_reason`, `voided_by_id` ไว้เป็นประวัติ และไม่นับในยอดเงิน |
 | ประวัติการใช้งานแก้ไขไม่ได้ | `audit_logs` มีแต่ API อ่าน (เฉพาะผู้ดูแลระบบ) ไม่มี API แก้ไขหรือลบ |
