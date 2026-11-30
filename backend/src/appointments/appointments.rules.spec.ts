@@ -5,6 +5,7 @@ import {
   findConflicts,
   rangesOverlap,
   validateStatusChange,
+  validateClinicHours,
   validateTimeRange,
   type ExistingAppointment,
 } from './appointments.rules.js';
@@ -123,5 +124,33 @@ describe('status transitions', () => {
 
   it('explains a forbidden change', () => {
     expect(validateStatusChange({ status: S.CANCELLED, startAt: at('10:00') }, S.CONFIRMED)).toContain('ไม่สามารถ');
+  });
+});
+
+describe('validateClinicHours (Mon–Sat 08:00–20:00 Bangkok)', () => {
+  const on = (day: string, from: string, to: string) => ({ startAt: new Date(`${day}T${from}:00+07:00`), endAt: new Date(`${day}T${to}:00+07:00`) });
+
+  it.each([
+    ['opening time', '2030-01-15', '08:00', '08:30'],
+    ['ends exactly at closing', '2030-01-15', '19:30', '20:00'],
+    ['Saturday', '2030-01-19', '10:00', '10:30'],
+  ])('accepts %s', (_, day, from, to) => {
+    expect(validateClinicHours(on(day, from, to))).toBeNull();
+  });
+
+  it.each([
+    ['Sunday', '2030-01-20', '10:00', '10:30', 'วันอาทิตย์'],
+    ['before opening', '2030-01-15', '07:30', '08:00', 'เวลาทำการ'],
+    ['runs past closing', '2030-01-15', '19:45', '20:15', 'เวลาทำการ'],
+    ['in the middle of the night', '2030-01-15', '03:00', '03:30', 'เวลาทำการ'],
+  ])('rejects %s', (_, day, from, to, message) => {
+    expect(validateClinicHours(on(day, from, to))).toContain(message);
+  });
+
+  it('reads the weekday and time in Bangkok, not UTC', () => {
+    // 2030-01-21 is a Monday; 01:00Z = 08:00 Bangkok
+    expect(validateClinicHours({ startAt: new Date('2030-01-21T01:00:00Z'), endAt: new Date('2030-01-21T01:30:00Z') })).toBeNull();
+    // Sunday 2030-01-20 23:00Z is Monday 06:00 Bangkok — closed because it's before 08:00, not because of the UTC weekday
+    expect(validateClinicHours({ startAt: new Date('2030-01-20T23:00:00Z'), endAt: new Date('2030-01-20T23:30:00Z') })).toContain('เวลาทำการ');
   });
 });

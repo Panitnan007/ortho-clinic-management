@@ -53,6 +53,31 @@ export function validateTimeRange({ startAt, endAt }: TimeRange, now = new Date(
   if (minutes < MIN_DURATION_MINUTES) return `นัดหมายต้องมีระยะเวลาอย่างน้อย ${MIN_DURATION_MINUTES} นาที`;
   if (minutes > MAX_DURATION_MINUTES) return `นัดหมายต้องไม่เกิน ${MAX_DURATION_MINUTES / 60} ชั่วโมง`;
   if (startAt < now) return 'ไม่สามารถนัดหมายย้อนหลังได้';
+  return validateClinicHours({ startAt, endAt });
+}
+
+/**
+ * Clinic opening hours, Bangkok time (UTC+7, no daylight saving): Monday–Saturday 08:00–20:00.
+ * The frontend offers only these times, but the rule lives here so a direct API call can't book outside them.
+ */
+export const CLINIC_HOURS = { open: 8 * 60, close: 20 * 60, closedWeekday: 0 /* Sunday */ } as const;
+const BANGKOK_OFFSET_MS = 7 * 60 * 60_000;
+
+/** Weekday (0 = Sunday) and minutes since midnight, in Bangkok time. */
+function bangkokClock(d: Date) {
+  const local = new Date(d.getTime() + BANGKOK_OFFSET_MS);
+  return { weekday: local.getUTCDay(), date: local.toISOString().slice(0, 10), minutes: local.getUTCHours() * 60 + local.getUTCMinutes() };
+}
+
+/** Returns an error message, or null when the whole appointment falls inside opening hours. */
+export function validateClinicHours({ startAt, endAt }: TimeRange): string | null {
+  const start = bangkokClock(startAt);
+  const end = bangkokClock(endAt);
+  if (start.weekday === CLINIC_HOURS.closedWeekday) return 'คลินิกปิดทำการวันอาทิตย์';
+  const endMinutes = end.date === start.date ? end.minutes : 24 * 60 + end.minutes;
+  if (start.minutes < CLINIC_HOURS.open || endMinutes > CLINIC_HOURS.close) {
+    return 'นัดหมายต้องอยู่ในเวลาทำการ 08:00–20:00 น.';
+  }
   return null;
 }
 

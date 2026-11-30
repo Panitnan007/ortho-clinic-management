@@ -44,12 +44,14 @@ export function SlotFields({
   const start = slotStart(slot)
   const end = start?.add(slot.duration, 'minute')
   const inPast = !!start && start.isBefore(dayjs())
+  const sunday = !!slot.date && dayjs(slot.date).day() === 0
+  const dateError = inPast ? 'ไม่สามารถนัดย้อนหลังได้' : sunday ? 'คลินิกปิดทำการวันอาทิตย์ กรุณาเลือกวันอื่น' : undefined
   const { ready, loading, dentist: dentistClash, patient: patientClash } = availability
 
   return (
     <>
-      <Field label="วันที่" required error={inPast ? 'ไม่สามารถนัดย้อนหลังได้' : undefined}>
-        <DatePicker value={slot.date} min={dayjs().format('YYYY-MM-DD')} onChange={(date) => onChange({ ...slot, date })} format="dddd D MMMM BBBB" closedSundays aria-label="วันที่นัด" aria-invalid={inPast} />
+      <Field label="วันที่" required error={dateError}>
+        <DatePicker value={slot.date} min={dayjs().format('YYYY-MM-DD')} onChange={(date) => onChange({ ...slot, date })} format="dddd D MMMM BBBB" closedSundays aria-label="วันที่นัด" aria-invalid={!!dateError} />
       </Field>
 
       {dentistId ? (
