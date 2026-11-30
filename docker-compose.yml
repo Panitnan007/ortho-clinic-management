@@ -1,12 +1,15 @@
 # One command for the whole system:  docker compose up --build
 #   Web app      http://localhost:8080   (admin / password123)
 #   API + docs   http://localhost:3000/api/docs
+# Secrets: no fixed secret lives in this file. Copy .env.example to .env to set your own;
+# without one, the API makes a random JWT secret at each start (sign-ins end when it restarts).
 services:
   db:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      # The database port is not published to the host; only the api container can reach it
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ortho_clinic
       TZ: Asia/Bangkok
     volumes:
@@ -20,9 +23,11 @@ services:
   api:
     build: ./backend
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/ortho_clinic?schema=public
-      # Set JWT_SECRET in your shell or a .env file next to this compose file for anything beyond a demo
-      JWT_SECRET: ${JWT_SECRET:-docker-demo-secret-change-me-0123456789abcdef}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/ortho_clinic?schema=public
+      # Empty → the API generates a random one at start-up (see backend/src/common/secrets.ts)
+      JWT_SECRET: ${JWT_SECRET:-}
+      # Set to true when the site is served over HTTPS
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       JWT_EXPIRES_IN: 8h
       # nginx (web) is the only hop in front of the API
       TRUST_PROXY: 1
