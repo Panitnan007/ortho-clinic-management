@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, FilePlus2, Receipt as ReceiptIcon, Wallet } from 'lucide-react'
+import { AlertTriangle, Ban, FilePlus2, Receipt as ReceiptIcon, Wallet } from 'lucide-react'
 import { dayjs, downPercent, fmtDate, fmtDateTime, fmtMoney, paymentMethodLabel, planStatusLabel, planTypeLabel } from '@/lib/format'
 import { useAuth } from '@/auth/AuthContext'
 import { Button, Card, CardHeader, EmptyState, Spinner, Status, Tag, cx } from '@/components/ui'
 import { planStatusTone } from '../treatments/shared'
 import { ChargeModal } from './ChargeModal'
 import { PaymentModal } from './PaymentModal'
+import { VoidModal } from './VoidModal'
+import type { Charge } from '@/lib/types'
 import { outstandingItems, usePatientBilling } from './shared'
 
 /**
@@ -23,6 +25,7 @@ export function PatientBillingPanel({ patientId, autoPay }: { patientId: number;
   const [paying, setPaying] = useState(false)
   const [charging, setCharging] = useState(false)
   const [showAllDue, setShowAllDue] = useState(false)
+  const [voidingCharge, setVoidingCharge] = useState<Charge | null>(null)
   const cashier = can('ADMIN', 'STAFF')
   const canCharge = can('ADMIN', 'STAFF', 'DENTIST')
 
@@ -43,12 +46,13 @@ export function PatientBillingPanel({ patientId, autoPay }: { patientId: number;
   const due = outstandingItems(billing, today)
   const pct = s.billed ? Math.round((s.paid / s.billed) * 100) : 0
   const plans = billing.plans.filter((p) => p.status !== 'CANCELLED')
+  const activeCharges = billing.charges.filter((c) => !c.voidedAt).length
 
   return (
     // Container queries: the panel lays out by its own width (full page or inside the patient tab)
     <div className="@container space-y-5">
       <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
-        <Summary label="ยอดที่เรียกเก็บ" value={fmtMoney(s.billed)} sub={billing.charges.length ? `รวมค่าใช้จ่ายอื่น ${billing.charges.length} รายการ` : 'ตามแผนการรักษา'} />
+        <Summary label="ยอดที่เรียกเก็บ" value={fmtMoney(s.billed)} sub={activeCharges ? `รวมค่าใช้จ่ายอื่น ${activeCharges} รายการ` : 'ตามแผนการรักษา'} />
         <Summary label="ชำระแล้ว" value={fmtMoney(s.paid)} sub={`${pct}%`}>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" aria-hidden>
             <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />
@@ -169,7 +173,10 @@ export function PatientBillingPanel({ patientId, autoPay }: { patientId: number;
                     >
                       <ReceiptIcon className="size-4 shrink-0 text-slate-400" />
                       <span className="min-w-0 flex-1 leading-snug">
-                        <span className="block font-medium text-slate-900 dark:text-slate-100">{p.receiptNo}</span>
+                        <span className="flex flex-wrap items-center gap-1.5 font-medium text-slate-900 dark:text-slate-100">
+                          {p.receiptNo}
+                          {p.voidedAt && <Tag tone="red">ยกเลิกแล้ว</Tag>}
+                        </span>
                         <span className="block truncate text-sm text-slate-500">
                           {fmtDateTime(p.paidAt)} · {paymentMethodLabel[p.method]}
                         </span>
@@ -182,8 +189,14 @@ export function PatientBillingPanel({ patientId, autoPay }: { patientId: number;
                             </span>
                           ))}
                         </span>
+                        {p.voidedAt && (
+                          <span className="mt-1 block text-sm text-rose-700 dark:text-rose-300">
+                            ยกเลิก {fmtDateTime(p.voidedAt)}
+                            {p.voidedBy && ` โดย ${p.voidedBy}`} · {p.voidReason}
+                          </span>
+                        )}
                       </span>
-                      <span className="shrink-0 font-medium">{fmtMoney(p.amount)}</span>
+                      <span className={cx('shrink-0 font-medium', p.voidedAt && 'text-slate-400 line-through')}>{fmtMoney(p.amount)}</span>
                     </button>
                   </li>
                 ))}
@@ -198,16 +211,29 @@ export function PatientBillingPanel({ patientId, autoPay }: { patientId: number;
               <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                 {billing.charges.map((c) => {
                   const paid = c.paid >= c.amount
+                  // Only an unpaid charge can be cancelled (a paid one: cancel its receipt first)
+                  const canVoid = cashier && !c.voidedAt && c.paid === 0
                   return (
                     <li key={c.id} className="num flex items-center gap-3 px-4 py-2.5">
                       <span className="min-w-0 flex-1 leading-snug">
-                        <span className="block truncate">{c.description}</span>
+                        <span className={cx('block truncate', c.voidedAt && 'text-slate-400 line-through')}>{c.description}</span>
                         <span className="block text-sm text-slate-500">{fmtDate(c.chargeDate)}</span>
+                        {c.voidedAt && <span className="block text-sm text-rose-700 dark:text-rose-300">ยกเลิก: {c.voidReason}</span>}
                       </span>
                       <span className="shrink-0 text-right">
-                        <span className="block font-medium">{fmtMoney(c.amount)}</span>
-                        {paid ? <Tag tone="green">ชำระแล้ว</Tag> : c.paid > 0 ? <Tag tone="amber">ชำระบางส่วน</Tag> : <Tag>ยังไม่ชำระ</Tag>}
+                        <span className={cx('block font-medium', c.voidedAt && 'text-slate-400 line-through')}>{fmtMoney(c.amount)}</span>
+                        {c.voidedAt ? <Tag tone="red">ยกเลิกแล้ว</Tag> : paid ? <Tag tone="green">ชำระแล้ว</Tag> : c.paid > 0 ? <Tag tone="amber">ชำระบางส่วน</Tag> : <Tag>ยังไม่ชำระ</Tag>}
                       </span>
+                      {canVoid && (
+                        <button
+                          onClick={() => setVoidingCharge(c)}
+                          className="shrink-0 rounded p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+                          aria-label={`ยกเลิกรายการ ${c.description}`}
+                          title="ยกเลิกรายการนี้"
+                        >
+                          <Ban className="size-4" />
+                        </button>
+                      )}
                     </li>
                   )
                 })}
@@ -219,6 +245,14 @@ export function PatientBillingPanel({ patientId, autoPay }: { patientId: number;
 
       <PaymentModal open={paying} onClose={() => setPaying(false)} billing={billing} onPaid={(r) => navigate(`/billing/receipts/${r.id}`)} />
       <ChargeModal open={charging} onClose={() => setCharging(false)} billing={billing} />
+      <VoidModal
+        open={!!voidingCharge}
+        onClose={() => setVoidingCharge(null)}
+        title="ยกเลิกค่าใช้จ่าย"
+        what={voidingCharge ? `${voidingCharge.description} · ${fmtMoney(voidingCharge.amount)} บาท` : ''}
+        consequence="รายการนี้จะไม่ถูกนับเป็นยอดค้างชำระอีก"
+        endpoint={`/charges/${voidingCharge?.id}/void`}
+      />
     </div>
   )
 }

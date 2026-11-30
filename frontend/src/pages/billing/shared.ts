@@ -50,6 +50,7 @@ export function outstandingItems(b: PatientBilling, today: string): DueItem[] {
     }
   }
   for (const c of b.charges) {
+    if (c.voidedAt) continue
     const left = (toSatang(c.amount) - toSatang(c.paid)) / 100
     if (left <= 0) continue
     items.push({ key: `c${c.id}`, kind: 'CHARGE', label: c.description, sub: 'ค่าใช้จ่ายเพิ่มเติม', dueDate: c.chargeDate, order: c.id, outstanding: left, overdue: c.chargeDate < today })

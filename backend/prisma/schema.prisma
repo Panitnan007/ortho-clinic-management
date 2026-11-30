@@ -66,6 +66,8 @@ model User {
   visits              Visit[]
   paymentsReceived    Payment[]
   chargesCreated      Charge[]
+  paymentsVoided      Payment[]       @relation("VoidedPayments")
+  chargesVoided       Charge[]        @relation("VoidedCharges")
 
   @@map("users")
 }
@@ -229,10 +231,15 @@ model Charge {
   chargeDate  DateTime @map("charge_date") @db.Date
   createdById Int?     @map("created_by_id")
   createdAt   DateTime @default(now()) @map("created_at")
+  // Voided charges stay on record (who, when, why) but no longer count toward what the patient owes
+  voidedAt    DateTime? @map("voided_at") @db.Timestamptz(3)
+  voidReason  String?   @map("void_reason")
+  voidedById  Int?      @map("voided_by_id")
 
   patient     Patient             @relation(fields: [patientId], references: [id])
   plan        TreatmentPlan?      @relation(fields: [planId], references: [id])
   createdBy   User?               @relation(fields: [createdById], references: [id])
+  voidedBy    User?               @relation("VoidedCharges", fields: [voidedById], references: [id])
   allocations PaymentAllocation[]
 
   @@index([patientId])
@@ -249,9 +256,14 @@ model Payment {
   note         String?
   receivedById Int?          @map("received_by_id")
   createdAt    DateTime      @default(now()) @map("created_at")
+  // A voided receipt keeps its number and allocations as history; the amounts it settled are owed again
+  voidedAt     DateTime?     @map("voided_at") @db.Timestamptz(3)
+  voidReason   String?       @map("void_reason")
+  voidedById   Int?          @map("voided_by_id")
 
   patient     Patient             @relation(fields: [patientId], references: [id])
   receivedBy  User?               @relation(fields: [receivedById], references: [id])
+  voidedBy    User?               @relation("VoidedPayments", fields: [voidedById], references: [id])
   allocations PaymentAllocation[]
 
   @@index([patientId])

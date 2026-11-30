@@ -24,6 +24,12 @@ export class CreatePaymentDto {
   @IsOptional() @IsString() @MaxLength(500) note?: string;
 }
 
+/** Why a receipt or charge is being cancelled — kept with the record. */
+export class VoidDto {
+  /** @example บันทึกยอดผิด รับจริง 600 บาท */
+  @IsString() @IsNotEmpty() @MaxLength(500) reason: string;
+}
+
 export class ListPaymentsQuery {
   @IsOptional() @IsDateString() from?: string;
   @IsOptional() @IsDateString() to?: string;

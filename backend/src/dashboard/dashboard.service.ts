@@ -78,7 +78,7 @@ export class DashboardService {
       this.prisma.$queryRaw<{ month: string; total: string }[]>`
         SELECT to_char(paid_at AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM') AS month, SUM(amount)::text AS total
         FROM payments
-        WHERE paid_at >= ${bangkokMidnight(firstChartMonth)}
+        WHERE paid_at >= ${bangkokMidnight(firstChartMonth)} AND voided_at IS NULL
         GROUP BY 1`,
       // Outstanding and overdue across active plans + extra charges
       this.prisma.$queryRaw<{ outstanding: string | null; overdue: string | null }[]>`
@@ -91,13 +91,13 @@ export class DashboardService {
            WHERE p.status <> 'CANCELLED' AND i.paid_amount < i.amount
           UNION ALL
           SELECT c.amount, c.paid_amount, c.charge_date
-            FROM charges c WHERE c.paid_amount < c.amount
+            FROM charges c WHERE c.paid_amount < c.amount AND c.voided_at IS NULL
         ) owed`,
       this.prisma.$queryRaw<{ n: bigint }[]>`
         SELECT COUNT(DISTINCT p.patient_id) AS n
           FROM installments i JOIN treatment_plans p ON p.id = i.plan_id
          WHERE p.status <> 'CANCELLED' AND i.paid_amount < i.amount AND i.due_date < ${new Date(today)}::date`,
-      this.prisma.payment.aggregate({ _sum: { amount: true }, _count: true, where: { paidAt: { gte: bangkokMidnight(today) } } }),
+      this.prisma.payment.aggregate({ _sum: { amount: true }, _count: true, where: { paidAt: { gte: bangkokMidnight(today) }, voidedAt: null } }),
     ]);
 
     const totals = new Map(byMonth.map((r) => [r.month, bahtOf(satangOf(r.total))]));

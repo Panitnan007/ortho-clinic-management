@@ -8,7 +8,7 @@ import { fromSatang, toSatang } from './installments.js';
 import { allocatePayment, installmentState, summarizeBalance, todayInBangkok, type DueItem } from './ledger.js';
 import { bahtOf, dateOnly, satangOf } from '../common/money.js';
 import { CLINIC, PAYMENT_METHOD_LABEL, PLAN_TYPE_LABEL } from '../common/clinic.js';
-import type { CreateChargeDto, CreatePaymentDto, ListPaymentsQuery } from './billing.dto.js';
+import type { CreateChargeDto, CreatePaymentDto, ListPaymentsQuery, VoidDto } from './billing.dto.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -17,6 +17,7 @@ const patientSelect = { id: true, hn: true, firstName: true, lastName: true, nic
 const paymentInclude = {
   patient: { select: { ...patientSelect, address: true } },
   receivedBy: { select: { id: true, fullName: true } },
+  voidedBy: { select: { id: true, fullName: true } },
   allocations: {
     include: {
       installment: { include: { plan: { select: { id: true, type: true, title: true, installmentCount: true } } } },
@@ -49,6 +50,7 @@ export class BillingService {
         where: { patientId },
         include: {
           receivedBy: { select: { fullName: true } },
+          voidedBy: { select: { fullName: true } },
           allocations: {
             include: {
               installment: { select: { seq: true, plan: { select: { installmentCount: true } } } },
@@ -70,7 +72,8 @@ export class BillingService {
         planCancelled: p.status === PlanStatus.CANCELLED,
       })),
     );
-    const chargeRows = charges.map((c) => ({ amount: satangOf(c.amount), paid: satangOf(c.paidAmount) }));
+    // Voided charges are listed for the record but owe nothing
+    const chargeRows = charges.filter((c) => !c.voidedAt).map((c) => ({ amount: satangOf(c.amount), paid: satangOf(c.paidAmount) }));
     const s = summarizeBalance(installmentRows, chargeRows, today);
 
     return {
@@ -112,6 +115,8 @@ export class BillingService {
         chargeDate: dateOnly(c.chargeDate),
         amount: bahtOf(satangOf(c.amount)),
         paid: bahtOf(satangOf(c.paidAmount)),
+        voidedAt: c.voidedAt,
+        voidReason: c.voidReason,
       })),
       payments: payments.map((p) => ({
         id: p.id,
@@ -120,6 +125,9 @@ export class BillingService {
         amount: bahtOf(satangOf(p.amount)),
         method: p.method,
         receivedBy: p.receivedBy?.fullName ?? null,
+        voidedAt: p.voidedAt,
+        voidReason: p.voidReason,
+        voidedBy: p.voidedBy?.fullName ?? null,
         // What this payment settled, e.g. "งวดที่ 3/24", "เงินดาวน์", "ถอนฟัน"
         items: p.allocations.map((a) => ({
           label: a.installment
@@ -150,7 +158,7 @@ export class BillingService {
         orderBy: { id: 'asc' },
       }),
       this.prisma.charge.findMany({
-        where: { chargeDate: today, paidAmount: { lt: this.prisma.charge.fields.amount } },
+        where: { chargeDate: today, voidedAt: null, paidAmount: { lt: this.prisma.charge.fields.amount } },
         include: { patient: { select: patientSelect } },
         orderBy: { id: 'asc' },
       }),
@@ -269,6 +277,57 @@ export class BillingService {
     return this.receipt(paymentId);
   }
 
+  /**
+   * Cancels a receipt entered by mistake. Nothing is deleted: the receipt keeps its number and its
+   * allocations as history, is marked voided (who, when, why), and every installment or charge it settled
+   * is owed again. The patient row is locked, as when taking a payment.
+   */
+  async voidPayment(paymentId: number, dto: VoidDto, user: AuthUser) {
+    await this.prisma.$transaction(async (tx) => {
+      const found = await tx.payment.findUnique({ where: { id: paymentId }, select: { patientId: true } });
+      if (!found) throw new NotFoundException('ไม่พบใบเสร็จ');
+      await tx.$queryRaw`SELECT id FROM patients WHERE id = ${found.patientId} FOR UPDATE`;
+
+      // Read again under the lock, so two people voiding the same receipt can't reverse it twice
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { allocations: true } });
+      if (payment.voidedAt) throw new BadRequestException('ใบเสร็จนี้ถูกยกเลิกไปแล้ว');
+
+      for (const a of payment.allocations) {
+        const data = { paidAmount: { decrement: a.amount } };
+        if (a.installmentId) await tx.installment.update({ where: { id: a.installmentId }, data });
+        else if (a.chargeId) await tx.charge.update({ where: { id: a.chargeId }, data });
+      }
+      await tx.payment.update({
+        where: { id: paymentId },
+        data: { voidedAt: new Date(), voidReason: dto.reason.trim(), voidedById: user.id },
+      });
+    });
+    return this.receipt(paymentId);
+  }
+
+  /**
+   * Cancels an extra charge entered by mistake (kept on record, no longer owed). Only an unpaid charge:
+   * if a receipt already covers it, that receipt is voided first, so the money trail stays consistent.
+   */
+  async voidCharge(chargeId: number, dto: VoidDto, user: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const found = await tx.charge.findUnique({ where: { id: chargeId }, select: { patientId: true } });
+      if (!found) throw new NotFoundException('ไม่พบรายการค่าใช้จ่าย');
+      await tx.$queryRaw`SELECT id FROM patients WHERE id = ${found.patientId} FOR UPDATE`;
+
+      const charge = await tx.charge.findUniqueOrThrow({ where: { id: chargeId } });
+      if (charge.voidedAt) throw new BadRequestException('รายการนี้ถูกยกเลิกไปแล้ว');
+      if (satangOf(charge.paidAmount) > 0) {
+        throw new BadRequestException('รายการนี้มีการชำระเงินแล้ว กรุณายกเลิกใบเสร็จที่ชำระรายการนี้ก่อน');
+      }
+      const voided = await tx.charge.update({
+        where: { id: chargeId },
+        data: { voidedAt: new Date(), voidReason: dto.reason.trim(), voidedById: user.id },
+      });
+      return { ...voided, amount: bahtOf(satangOf(voided.amount)), paidAmount: 0, chargeDate: dateOnly(voided.chargeDate) };
+    });
+  }
+
   async listPayments(q: ListPaymentsQuery) {
     const payments = await this.prisma.payment.findMany({
       where: {
@@ -298,6 +357,7 @@ export class BillingService {
       methodLabel: PAYMENT_METHOD_LABEL[p.method],
       receivedBy: p.receivedBy?.fullName ?? null,
       note: p.note,
+      voided: p.voidedAt ? { at: p.voidedAt, reason: p.voidReason, by: p.voidedBy?.fullName ?? null } : null,
       items: p.allocations.map((a) => {
         if (a.installment) {
           const { seq, plan } = a.installment;
@@ -329,7 +389,7 @@ export class BillingService {
           paidAmount: { lt: tx.installment.fields.amount },
         },
       }),
-      tx.charge.findMany({ where: { patientId, paidAmount: { lt: tx.charge.fields.amount } } }),
+      tx.charge.findMany({ where: { patientId, voidedAt: null, paidAmount: { lt: tx.charge.fields.amount } } }),
     ]);
     return [
       ...installments.map((i) => ({

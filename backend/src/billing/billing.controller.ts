@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@nestjs/authentication';
 import { Role } from '../generated/prisma/enums.js';
 import { Roles } from '../auth/roles.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { BillingService } from './billing.service.js';
-import { CreateChargeDto, CreatePaymentDto, ListPaymentsQuery } from './billing.dto.js';
+import { CreateChargeDto, CreatePaymentDto, ListPaymentsQuery, VoidDto } from './billing.dto.js';
 
 @ApiTags('Billing')
 @ApiBearerAuth()
@@ -38,6 +38,27 @@ export class BillingController {
   @Post('charges')
   createCharge(@Body() dto: CreateChargeDto, @CurrentUser() user: AuthUser) {
     return this.billing.createCharge(dto, user);
+  }
+
+  /** Cancel an unpaid extra charge entered by mistake. It stays on record, marked voided, and is no longer owed. */
+  @Roles(Role.ADMIN, Role.STAFF)
+  @ApiBadRequestResponse({ description: 'Already voided, or a receipt already covers it (void that receipt first)' })
+  @HttpCode(200)
+  @Post('charges/:id/void')
+  voidCharge(@Param('id', ParseIntPipe) id: number, @Body() dto: VoidDto, @CurrentUser() user: AuthUser) {
+    return this.billing.voidCharge(id, dto, user);
+  }
+
+  /**
+   * Cancel a receipt entered by mistake (admin only). The receipt keeps its number, is marked voided,
+   * and the installments / charges it paid are owed again. Returns the updated receipt.
+   */
+  @Roles(Role.ADMIN)
+  @ApiBadRequestResponse({ description: 'Already voided' })
+  @HttpCode(200)
+  @Post('payments/:id/void')
+  voidPayment(@Param('id', ParseIntPipe) id: number, @Body() dto: VoidDto, @CurrentUser() user: AuthUser) {
+    return this.billing.voidPayment(id, dto, user);
   }
 
   /** Take a payment. It is applied to the oldest outstanding items first; returns the receipt. */

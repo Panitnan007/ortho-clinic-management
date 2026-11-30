@@ -184,6 +184,9 @@ export interface Charge {
   chargeDate: string
   amount: number
   paid: number
+  /** Cancelled charges stay listed but are no longer owed */
+  voidedAt: string | null
+  voidReason: string | null
 }
 
 export interface PaymentRow {
@@ -193,6 +196,9 @@ export interface PaymentRow {
   amount: number
   method: PaymentMethod
   receivedBy: string | null
+  voidedAt: string | null
+  voidReason: string | null
+  voidedBy: string | null
   /** What the payment settled, e.g. งวดที่ 3/24 */
   items: { label: string; amount: number }[]
 }
@@ -234,6 +240,7 @@ export interface PaymentListRow {
   note: string | null
   patient: PatientRef & { phone: string }
   receivedBy: { fullName: string } | null
+  voidedAt: string | null
 }
 
 export interface Receipt {
@@ -246,6 +253,8 @@ export interface Receipt {
   methodLabel: string
   receivedBy: string | null
   note: string | null
+  /** Set when the receipt was cancelled */
+  voided: { at: string; reason: string; by: string | null } | null
   items: { description: string; dueDate: string; amount: number }[]
   total: number
   outstandingAfter: number

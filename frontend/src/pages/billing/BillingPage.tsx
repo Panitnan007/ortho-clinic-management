@@ -49,7 +49,7 @@ export function BillingPage() {
     return [...m.values()].sort((a, b) => b.oldest.daysOverdue - a.oldest.daysOverdue)
   }, [overdue.data])
   const overdueTotal = byPatient.reduce((s, r) => s + r.amount, 0)
-  const todayTotal = (payments.data ?? []).reduce((s, p) => s + p.amount, 0)
+  const todayTotal = (payments.data ?? []).reduce((s, p) => (p.voidedAt ? s : s + p.amount), 0)
 
   return (
     <>
@@ -162,7 +162,14 @@ export function BillingPage() {
                         {p.receiptNo} · {paymentMethodLabel[p.method]}
                       </span>
                     </span>
-                    <span className="shrink-0 font-medium">{fmtMoney(p.amount)}</span>
+                    {p.voidedAt ? (
+                      <span className="shrink-0 text-right">
+                        <span className="block font-medium text-slate-400 line-through">{fmtMoney(p.amount)}</span>
+                        <Tag tone="red">ยกเลิกแล้ว</Tag>
+                      </span>
+                    ) : (
+                      <span className="shrink-0 font-medium">{fmtMoney(p.amount)}</span>
+                    )}
                   </Link>
                 </li>
               ))}

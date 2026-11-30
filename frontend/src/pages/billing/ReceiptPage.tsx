@@ -1,10 +1,13 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Printer } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowLeft, Ban, Printer } from 'lucide-react'
 import { api } from '@/lib/api'
 import { bahtText, dayjs, fmtDate, fmtMoney } from '@/lib/format'
 import type { Receipt } from '@/lib/types'
 import { Button, EmptyState, Logo, Spinner } from '@/components/ui'
+import { useAuth } from '@/auth/AuthContext'
+import { VoidModal } from './VoidModal'
 
 /**
  * Printable receipt (ใบเสร็จรับเงิน). Always black on white, like paper, even in dark mode.
@@ -13,6 +16,8 @@ import { Button, EmptyState, Logo, Spinner } from '@/components/ui'
 export function ReceiptPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
+  const { can } = useAuth()
+  const [voiding, setVoiding] = useState(false)
   const { data: r, isLoading, isError } = useQuery({
     queryKey: ['receipt', id],
     queryFn: () => api.get<Receipt>(`/payments/${id}/receipt`).then((res) => res.data),
@@ -28,7 +33,13 @@ export function ReceiptPage() {
         <button onClick={() => navigate(-1)} className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600">
           <ArrowLeft className="size-4" /> ย้อนกลับ
         </button>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {/* Cancelling a receipt is an admin decision */}
+          {can('ADMIN') && !r.voided && (
+            <Button variant="secondary" className="hover:border-rose-300 hover:text-rose-700" onClick={() => setVoiding(true)}>
+              <Ban className="size-4" /> ยกเลิกใบเสร็จ
+            </Button>
+          )}
           <Link to={`/billing/patients/${p.id}`}>
             <Button variant="secondary">ข้อมูลการเงินคนไข้</Button>
           </Link>
@@ -38,7 +49,22 @@ export function ReceiptPage() {
         </div>
       </div>
 
-      <article className="num mx-auto max-w-[40rem] rounded-lg border border-slate-200 bg-white p-6 text-[0.95rem] text-slate-900 shadow-sm print:text-[10.5pt] sm:p-9 dark:border-slate-700 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
+      {r.voided && (
+        <div className="mx-auto mb-4 max-w-[40rem] rounded-md border border-rose-300 bg-rose-50 px-4 py-3 text-rose-800 print:hidden dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300">
+          <p className="font-semibold">ใบเสร็จนี้ถูกยกเลิกแล้ว</p>
+          <p className="text-sm">
+            {dayjs(r.voided.at).format('D MMM BBBB HH:mm')} น.{r.voided.by && ` โดย ${r.voided.by}`} · เหตุผล: {r.voided.reason}
+          </p>
+        </div>
+      )}
+
+      <article className="num relative mx-auto max-w-[40rem] overflow-hidden rounded-lg border border-slate-200 bg-white p-6 text-[0.95rem] text-slate-900 shadow-sm print:text-[10.5pt] sm:p-9 dark:border-slate-700 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
+        {/* A cancelled receipt is stamped, on screen and on paper */}
+        {r.voided && (
+          <div className="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden>
+            <span className="-rotate-12 rounded-lg border-4 border-rose-500/70 px-6 py-2 text-5xl font-bold tracking-widest text-rose-500/70">ยกเลิก</span>
+          </div>
+        )}
         {/* Clinic */}
         <header className="flex items-start justify-between gap-4 border-b-2 border-slate-900 pb-4">
           <div className="flex items-start gap-3">
@@ -129,6 +155,15 @@ export function ReceiptPage() {
           </div>
         </div>
       </article>
+
+      <VoidModal
+        open={voiding}
+        onClose={() => setVoiding(false)}
+        title="ยกเลิกใบเสร็จ"
+        what={`ใบเสร็จ ${r.receiptNo} · ${fmtMoney(r.total)} บาท`}
+        consequence="ทุกงวดหรือรายการที่ใบเสร็จนี้ชำระ จะกลับเป็นยอดค้างชำระอีกครั้ง และไม่นับเป็นรายได้"
+        endpoint={`/payments/${r.id}/void`}
+      />
     </>
   )
 }
