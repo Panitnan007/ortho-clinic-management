@@ -1,6 +1,8 @@
 import { forwardRef, useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { Loader2, X } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
+import { pageOf } from '@/lib/pages'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -79,18 +81,28 @@ export function Card({ className, children }: { className?: string; children: Re
 export function CardHeader({ title, actions }: { title: ReactNode; actions?: ReactNode }) {
   return (
     <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-slate-200 px-4 py-2 dark:border-slate-800">
-      <h2 className="font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
+      <h2 className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
+        {typeof title === 'string' && <span className="h-4 w-1 shrink-0 rounded-full bg-(--accent)" aria-hidden />}
+        {title}
+      </h2>
       {actions}
     </header>
   )
 }
 
+/** Page title with the page's icon in its accent colour (see lib/pages.ts). */
 export function PageHeader({ title, meta, actions }: { title: ReactNode; meta?: ReactNode; actions?: ReactNode }) {
+  const { icon: Icon } = pageOf(useLocation().pathname)
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex min-w-0 items-baseline gap-3">
-        <h1 className="truncate text-[1.6rem] leading-tight font-semibold text-slate-900 dark:text-white">{title}</h1>
-        {meta && <span className="text-slate-500">{meta}</span>}
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-(--accent)/12 text-(--accent) print:hidden dark:bg-(--accent)/20" aria-hidden>
+          <Icon className="size-6" strokeWidth={1.8} />
+        </span>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+          <h1 className="truncate text-[1.6rem] leading-tight font-semibold text-slate-900 dark:text-white">{title}</h1>
+          {meta && <span className="text-slate-500">{meta}</span>}
+        </div>
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -132,13 +144,26 @@ export function Tag({ tone = 'gray', children }: { tone?: Tone; children: ReactN
  */
 const initialOf = (name = '') => name.trim().replace(/^[เแโใไ]/, '').charAt(0).toUpperCase()
 
+/** Soft avatar tones; a name always gets the same one, so people are easy to tell apart in a list. */
+const AVATAR_TONES = [
+  'bg-sky-100 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200',
+  'bg-teal-100 text-teal-800 dark:bg-teal-400/15 dark:text-teal-200',
+  'bg-violet-100 text-violet-800 dark:bg-violet-400/15 dark:text-violet-200',
+  'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200',
+  'bg-rose-100 text-rose-800 dark:bg-rose-400/15 dark:text-rose-200',
+  'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200',
+  'bg-indigo-100 text-indigo-800 dark:bg-indigo-400/15 dark:text-indigo-200',
+]
+const toneOf = (name: string) => AVATAR_TONES[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % AVATAR_TONES.length]
+
 /** Initials avatar — first letter of first name + first letter of last name. */
 export function Avatar({ first, last, size = 'md' }: { first: string; last?: string; size?: 'md' | 'lg' }) {
   const initials = initialOf(first) + initialOf(last)
   return (
     <span
       className={cx(
-        'grid shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-800 dark:bg-brand-900 dark:text-brand-200',
+        'grid shrink-0 place-items-center rounded-full font-semibold',
+        toneOf(first + (last ?? '')),
         size === 'lg' ? 'size-14 text-xl' : 'size-9 text-sm',
       )}
       aria-hidden

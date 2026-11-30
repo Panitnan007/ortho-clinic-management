@@ -1,15 +1,14 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { BellRing, CalendarDays, ClipboardList, LayoutDashboard, LogOut, Menu, Moon, Sun, Users, UserCog, Wallet, X } from 'lucide-react'
+import { LogOut, Menu, Moon, Sun, X } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { dayjs, roleLabel } from '@/lib/format'
 import type { Role } from '@/lib/types'
+import { PAGES, pageOf, type PagePath } from '@/lib/pages'
 import { Avatar, Logo, cx, usePresence } from './ui'
 
 interface NavItem {
-  to: string
-  label: string
-  icon: typeof Users
+  to: PagePath
   roles: Role[]
 }
 
@@ -18,22 +17,22 @@ const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: 'งานประจำวัน',
     items: [
-      { to: '/', label: 'ภาพรวม', icon: LayoutDashboard, roles: ['ADMIN', 'DENTIST', 'STAFF'] },
-      { to: '/appointments', label: 'ตารางนัดหมาย', icon: CalendarDays, roles: ['ADMIN', 'DENTIST', 'STAFF'] },
-      { to: '/patients', label: 'คนไข้', icon: Users, roles: ['ADMIN', 'DENTIST', 'STAFF'] },
-      { to: '/notifications', label: 'แจ้งเตือนนัด', icon: BellRing, roles: ['ADMIN', 'STAFF'] },
+      { to: '/', roles: ['ADMIN', 'DENTIST', 'STAFF'] },
+      { to: '/appointments', roles: ['ADMIN', 'DENTIST', 'STAFF'] },
+      { to: '/patients', roles: ['ADMIN', 'DENTIST', 'STAFF'] },
+      { to: '/notifications', roles: ['ADMIN', 'STAFF'] },
     ],
   },
   {
     section: 'การรักษาและการเงิน',
     items: [
-      { to: '/treatments', label: 'แผนการรักษา', icon: ClipboardList, roles: ['ADMIN', 'DENTIST'] },
-      { to: '/billing', label: 'รับชำระเงิน', icon: Wallet, roles: ['ADMIN', 'STAFF'] },
+      { to: '/treatments', roles: ['ADMIN', 'DENTIST'] },
+      { to: '/billing', roles: ['ADMIN', 'STAFF'] },
     ],
   },
   {
     section: 'ตั้งค่า',
-    items: [{ to: '/users', label: 'ผู้ใช้งานระบบ', icon: UserCog, roles: ['ADMIN'] }],
+    items: [{ to: '/users', roles: ['ADMIN'] }],
   },
 ]
 
@@ -84,25 +83,31 @@ export function Layout() {
           return (
             <div key={section}>
               <p className="mb-1 px-3 text-[0.78rem] font-medium text-slate-400 dark:text-slate-500">{section}</p>
-              {visible.map(({ to, label, icon: Icon }) => (
+              {visible.map(({ to }) => {
+                const { label, icon: Icon, accent } = PAGES[to]
+                return (
                 <NavLink
                   key={to}
                   to={to}
+                  data-accent={accent}
                   end={to === '/'}
                   onClick={() => setMobileOpen(false)}
                   className={({ isActive }) =>
                     cx(
-                      'relative flex items-center gap-3 rounded-md px-3 py-2 transition-[background-color,color,transform] duration-150 active:scale-[0.98]',
+                      'relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 transition-[background-color,color,transform] duration-150 active:scale-[0.98]',
                       isActive
-                        ? 'bg-brand-50 font-medium text-brand-700 before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-600 dark:bg-slate-800 dark:text-white dark:before:bg-brand-400'
+                        ? 'bg-(--accent)/10 font-medium text-slate-900 before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-(--accent) dark:bg-(--accent)/15 dark:text-white'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200',
                     )
                   }
                 >
-                  <Icon className="size-[1.15rem] shrink-0" strokeWidth={1.8} />
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-(--accent)/12 text-(--accent) dark:bg-(--accent)/20">
+                    <Icon className="size-[1.05rem]" strokeWidth={1.9} />
+                  </span>
                   {label}
                 </NavLink>
-              ))}
+                )
+              })}
             </div>
           )
         })}
@@ -158,7 +163,7 @@ export function Layout() {
         </header>
         <main className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-5 sm:px-8 sm:py-7 print:max-w-none print:p-0">
           {/* Re-keyed per route so each page fades in */}
-          <div key={pathname} className="animate-page-in">
+          <div key={pathname} data-accent={pageOf(pathname).accent} className="animate-page-in">
             <Outlet />
           </div>
         </main>

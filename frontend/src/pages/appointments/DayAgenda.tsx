@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Moon, Plus, Sun, Sunrise } from 'lucide-react'
 import { appointmentStatusLabel, dayjs, fmtTime } from '@/lib/format'
 import type { Appointment } from '@/lib/types'
 import { Avatar, Status, cx } from '@/components/ui'
@@ -61,9 +61,9 @@ export function startOfWeek(d: Dayjs): Dayjs {
 // ─── Day agenda ───
 
 const PERIODS = [
-  { key: 'morning', label: 'ช่วงเช้า', range: '08:00–12:00', from: 0, to: 12, slot: '09:00' },
-  { key: 'afternoon', label: 'ช่วงบ่าย', range: '12:00–17:00', from: 12, to: 17, slot: '13:00' },
-  { key: 'evening', label: 'ช่วงเย็น', range: '17:00–20:00', from: 17, to: 24, slot: '17:00' },
+  { key: 'morning', label: 'ช่วงเช้า', range: '08:00–12:00', from: 0, to: 12, slot: '09:00', icon: Sunrise, tone: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' },
+  { key: 'afternoon', label: 'ช่วงบ่าย', range: '12:00–17:00', from: 12, to: 17, slot: '13:00', icon: Sun, tone: 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300' },
+  { key: 'evening', label: 'ช่วงเย็น', range: '17:00–20:00', from: 17, to: 24, slot: '17:00', icon: Moon, tone: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' },
 ] as const
 
 const statusBar: Record<Appointment['status'], string> = {
@@ -129,7 +129,10 @@ export function DayAgenda({
           return (
             <section key={p.key} aria-label={p.label}>
               <div className="mb-2 flex items-center gap-3">
-                <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{p.label}</h4>
+                <h4 className={cx('inline-flex items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-2 text-sm font-semibold', p.tone)}>
+                  <p.icon className="size-4" strokeWidth={2} />
+                  {p.label}
+                </h4>
                 <span className="num text-sm text-slate-400">{p.range}</span>
                 <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
               </div>
