@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { PrismaExceptionFilter } from './common/prisma-exception.filter.js';
 import { thaiValidationPipe } from './common/validation.js';
@@ -7,7 +8,10 @@ import { ThaiHttpExceptionFilter } from './common/thai-http.filter.js';
 import { setupSwagger } from './common/swagger.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Behind a reverse proxy (nginx in docker-compose) read the client IP from X-Forwarded-For, so sign-in
+  // limits apply per user, not to the proxy. Off by default: without a proxy that header could be forged.
+  if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
 
   app.setGlobalPrefix('api');
   app.enableCors({ origin: process.env.CORS_ORIGIN?.split(',') ?? true });

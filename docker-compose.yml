@@ -24,6 +24,8 @@ services:
       # Set JWT_SECRET in your shell or a .env file next to this compose file for anything beyond a demo
       JWT_SECRET: ${JWT_SECRET:-docker-demo-secret-change-me-0123456789abcdef}
       JWT_EXPIRES_IN: 8h
+      # nginx (web) is the only hop in front of the API
+      TRUST_PROXY: 1
       CORS_ORIGIN: http://localhost:8080
       TZ: Asia/Bangkok
     depends_on:
