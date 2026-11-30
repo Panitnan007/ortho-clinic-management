@@ -10,6 +10,10 @@ erDiagram
     users ||--o{ visits : "บันทึกการรักษา"
     users |o--o{ payments : "รับเงิน"
     users |o--o{ charges : "เพิ่มค่าใช้จ่าย"
+    users |o--o{ payments : "ยกเลิกใบเสร็จ"
+    users |o--o{ charges : "ยกเลิกค่าใช้จ่าย"
+    users |o--o{ audit_logs : "ทำรายการ"
+    users |o--o| patients : "บัญชีพอร์ทัลคนไข้"
 
     patients ||--o{ appointments : "มีนัด"
     patients ||--o{ treatment_plans : "มีแผน"
@@ -36,8 +40,9 @@ erDiagram
         string username UK
         string password_hash
         string full_name
-        enum role "ADMIN | DENTIST | STAFF"
+        enum role "ADMIN DENTIST STAFF PATIENT"
         bool is_active
+        int patient_id FK,UK "เฉพาะบัญชีคนไข้"
     }
     patients {
         int id PK
@@ -96,8 +101,10 @@ erDiagram
     attachments {
         int id PK
         int visit_id FK
-        string file_name
-        string mime_type
+        string file_name "ชื่อเดิม"
+        string stored_name "ชื่อสุ่มบนดิสก์"
+        string mime_type "ตรวจจากเนื้อไฟล์"
+        int size
     }
     charges {
         int id PK
@@ -107,6 +114,9 @@ erDiagram
         decimal amount
         decimal paid_amount
         date charge_date
+        timestamptz voided_at
+        string void_reason
+        int voided_by_id FK
     }
     payments {
         int id PK
@@ -116,6 +126,9 @@ erDiagram
         enum method "CASH TRANSFER CARD"
         timestamptz paid_at
         int received_by_id FK
+        timestamptz voided_at "ยกเลิกแล้ว = ไม่นับ"
+        string void_reason
+        int voided_by_id FK
     }
     payment_allocations {
         int id PK
@@ -135,6 +148,18 @@ erDiagram
         string key PK "HN, RCyymm"
         int value
     }
+    audit_logs {
+        int id PK
+        int user_id FK
+        string username
+        string action "payment.void ..."
+        string label "ยกเลิกใบเสร็จ"
+        int entity_id
+        string detail
+        int status
+        string ip
+        timestamptz created_at
+    }
 ```
 
 ## กฎที่บังคับในฐานข้อมูล (นอกเหนือจาก FK)
@@ -148,3 +173,6 @@ erDiagram
 | allocation ชี้ไปงวด **หรือ** ค่าใช้จ่าย อย่างใดอย่างหนึ่ง | `CHECK ((installment_id IS NULL) <> (charge_id IS NULL))` |
 | HN / เลขใบเสร็จไม่ซ้ำ | `UNIQUE` + ตาราง `counters` เพิ่มเลขแบบ atomic |
 | 1 นัด มีบันทึกการรักษาได้ครั้งเดียว | `UNIQUE (appointment_id)` บน `visits` |
+| คนไข้ 1 คนมีบัญชีพอร์ทัลได้ 1 บัญชี | `UNIQUE (patient_id)` บน `users` |
+| ใบเสร็จ / ค่าใช้จ่ายที่ยกเลิก ไม่ถูกลบ | เก็บ `voided_at`, `void_reason`, `voided_by_id` ไว้เป็นประวัติ และไม่นับในยอดเงิน |
+| ประวัติการใช้งานแก้ไขไม่ได้ | `audit_logs` มีแต่ API อ่าน (เฉพาะผู้ดูแลระบบ) ไม่มี API แก้ไขหรือลบ |

@@ -72,7 +72,7 @@ export function LoginPage() {
           </div>
 
           <h1 className="text-[1.6rem] font-semibold text-slate-900 dark:text-white">เข้าสู่ระบบ</h1>
-          <p className="mt-1 text-slate-500">สำหรับเจ้าหน้าที่และทันตแพทย์ของคลินิก</p>
+          <p className="mt-1 text-slate-500">สำหรับบุคลากรของคลินิก และคนไข้ที่มีบัญชีพอร์ทัล</p>
 
           <form onSubmit={onSubmit} className="mt-7 space-y-4">
             {error && <Alert>{error}</Alert>}
