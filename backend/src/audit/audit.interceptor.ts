@@ -2,7 +2,7 @@ import { HttpException, Injectable, type CallHandler, type ExecutionContext, typ
 import type { Request, Response } from 'express';
 import { catchError, tap, throwError, type Observable } from 'rxjs';
 import type { AuthUser } from '../auth/auth.types.js';
-import { AUDITED_ROUTES, FAILED_LOGIN, describe, entityIdOf, routeKey } from './audit.rules.js';
+import { AUDITED_ROUTES, FAILED_ACTIVATION, FAILED_LOGIN, describe, entityIdOf, routeKey } from './audit.rules.js';
 import { AuditService } from './audit.service.js';
 
 /**
@@ -48,6 +48,10 @@ export class AuditInterceptor implements NestInterceptor {
             detail: error.getStatus() === 429 ? 'ถูกล็อกชั่วคราว (ผิดหลายครั้ง)' : 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง',
             status: error.getStatus(),
           });
+        }
+        if (route.action === 'auth.activate' && error instanceof HttpException) {
+          const hn = typeof req.body?.hn === 'string' ? (req.body.hn as string).trim().toUpperCase().slice(0, 20) : '-';
+          this.audit.record({ ...base, ...FAILED_ACTIVATION, userId: null, username: null, entityId: null, detail: `HN ${hn}`, status: error.getStatus() });
         }
         return throwError(() => error);
       }),

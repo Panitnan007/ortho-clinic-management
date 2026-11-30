@@ -73,6 +73,7 @@ model User {
   paymentsVoided      Payment[]       @relation("VoidedPayments")
   chargesVoided       Charge[]        @relation("VoidedCharges")
   auditLogs           AuditLog[]
+  activationsIssued   PortalActivation[] @relation("IssuedActivations")
 
   @@map("users")
 }
@@ -101,6 +102,7 @@ model Patient {
   charges      Charge[]
   payments     Payment[]
   portalUser   User?
+  portalActivations PortalActivation[]
 
   @@index([phone])
   @@index([firstName, lastName])
@@ -340,4 +342,26 @@ model AuditLog {
   @@index([createdAt])
   @@index([userId, createdAt])
   @@map("audit_logs")
+}
+
+// ─────────────────────── Patient portal activation ───────────────────────
+// A one-time 6-digit code the front desk hands to a patient (printed slip or simulated SMS) after checking
+// who they are. The patient enters HN + code to set up their own portal account, or to set a new password.
+// Only a hash of the code is stored; a code expires, and is cancelled after too many wrong tries.
+model PortalActivation {
+  id          Int       @id @default(autoincrement())
+  patientId   Int       @map("patient_id")
+  codeHash    String    @map("code_hash")
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  attempts    Int       @default(0) // wrong codes entered against it
+  usedAt      DateTime? @map("used_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3) // replaced by a newer code
+  createdById Int?      @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  patient   Patient @relation(fields: [patientId], references: [id])
+  createdBy User?   @relation("IssuedActivations", fields: [createdById], references: [id])
+
+  @@index([patientId, createdAt])
+  @@map("portal_activations")
 }

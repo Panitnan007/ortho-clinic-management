@@ -6,6 +6,9 @@
 /** Requests that change something, keyed by "METHOD /route/pattern" (without the /api prefix). */
 export const AUDITED_ROUTES: Readonly<Record<string, { action: string; label: string }>> = {
   'POST /auth/login': { action: 'auth.login', label: 'เข้าสู่ระบบ' },
+  'POST /auth/activate': { action: 'auth.activate', label: 'เปิดใช้งานบัญชีพอร์ทัล / ตั้งรหัสผ่านใหม่' },
+  'POST /auth/change-password': { action: 'auth.password', label: 'เปลี่ยนรหัสผ่าน' },
+  'POST /patients/:id/portal/code': { action: 'patient.portal_code', label: 'ออกรหัสเปิดใช้งานพอร์ทัล' },
   'POST /users': { action: 'user.create', label: 'เพิ่มผู้ใช้งาน' },
   'PATCH /users/:id': { action: 'user.update', label: 'แก้ไขผู้ใช้งาน' },
   'POST /patients': { action: 'patient.create', label: 'ลงทะเบียนคนไข้' },
@@ -28,8 +31,9 @@ export const AUDITED_ROUTES: Readonly<Record<string, { action: string; label: st
   'POST /notifications/reminders/run': { action: 'reminder.send', label: 'ส่งแจ้งเตือนนัด' },
 };
 
-/** Failed sign-ins are recorded too (wrong password, locked out). */
+/** Failed sign-ins and activations are recorded too (wrong password or code, locked out). */
 export const FAILED_LOGIN = { action: 'auth.login_failed', label: 'เข้าสู่ระบบไม่สำเร็จ' };
+export const FAILED_ACTIVATION = { action: 'auth.activate_failed', label: 'เปิดใช้งานบัญชีพอร์ทัลไม่สำเร็จ' };
 
 const STATUS_LABEL: Record<string, string> = {
   PENDING: 'รอยืนยัน',

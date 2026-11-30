@@ -153,6 +153,63 @@ describe('OrthoCare API (e2e)', () => {
     });
   });
 
+  describe('portal activation (code from the front desk)', () => {
+    // HN000004 has no portal account in the seed; the test removes the one it makes
+    const removeAccount = async () => {
+      const p = await prisma.patient.findUniqueOrThrow({ where: { hn: 'HN000004' } });
+      await prisma.user.deleteMany({ where: { patientId: p.id } });
+      return p.id;
+    };
+    afterAll(removeAccount);
+
+    it('staff issue a code; the patient activates with HN + code, signs in, and the code cannot be reused', async () => {
+      const id = await removeAccount();
+      await http().post(`/api/patients/${id}/portal/code`).set('authorization', bearer.dentist1).send({}).expect(403);
+      const issued = await http().post(`/api/patients/${id}/portal/code`).set('authorization', bearer.staff).send({ sendSms: true }).expect(201);
+      expect(issued.body.code).toMatch(/^\d{6}$/);
+      expect(issued.body.smsTo).toMatch(/^\d{3}-xxx-\d{4}$/);
+
+      const wrong = issued.body.code === '000000' ? '111111' : '000000';
+      const bad = await http().post('/api/auth/activate/check').send({ hn: 'HN000004', code: wrong }).expect(400);
+      expect(bad.body.message).toContain('ไม่ถูกต้อง');
+      const ok = await http().post('/api/auth/activate/check').send({ hn: 'hn000004', code: issued.body.code }).expect(200);
+      expect(ok.body.existingUsername).toBeNull();
+
+      const username = `p4e2e${Date.now() % 100000}`;
+      const act = await http().post('/api/auth/activate').send({ hn: 'HN000004', code: issued.body.code, username, password: 'portal-pass-1' }).expect(200);
+      expect(act.body.user).toMatchObject({ username, role: 'PATIENT' });
+      expect(([] as string[]).concat(act.headers['set-cookie'] ?? []).some((c) => c.startsWith('ortho_session='))).toBe(true);
+
+      await http().post('/api/auth/activate').send({ hn: 'HN000004', code: issued.body.code, username: 'other', password: 'portal-pass-2' }).expect(400);
+      const login = await http().post('/api/auth/login').send({ username, password: 'portal-pass-1' }).expect(200);
+      const me = await http().get('/api/portal/me').set('authorization', `Bearer ${login.body.accessToken}`).expect(200);
+      expect(me.body.patient.hn).toBe('HN000004');
+
+      // A new code for an existing account resets its password and keeps the username
+      const again = await http().post(`/api/patients/${id}/portal/code`).set('authorization', bearer.staff).send({}).expect(201);
+      expect(again.body.hasAccount).toBe(true);
+      const check2 = await http().post('/api/auth/activate/check').send({ hn: 'HN000004', code: again.body.code }).expect(200);
+      expect(check2.body.existingUsername).toBe(username);
+      await http().post('/api/auth/activate').send({ hn: 'HN000004', code: again.body.code, password: 'portal-pass-3' }).expect(200);
+      await http().post('/api/auth/login').send({ username, password: 'portal-pass-3' }).expect(200);
+    });
+
+    it('cancels a code after 5 wrong tries', async () => {
+      const id = await removeAccount();
+      const issued = await http().post(`/api/patients/${id}/portal/code`).set('authorization', bearer.staff).send({}).expect(201);
+      const wrong = issued.body.code === '000000' ? '111111' : '000000';
+      for (let i = 0; i < 5; i++) await http().post('/api/auth/activate/check').send({ hn: 'HN000004', code: wrong }).expect(400);
+      await http().post('/api/auth/activate/check').send({ hn: 'HN000004', code: issued.body.code }).expect(400);
+    });
+
+    it('a signed-in user changes their own password', async () => {
+      const token = bearer.dentist2;
+      await http().post('/api/auth/change-password').set('authorization', token).send({ currentPassword: 'wrong', newPassword: 'whatever-123' }).expect(401);
+      await http().post('/api/auth/change-password').set('authorization', token).send({ currentPassword: 'password123', newPassword: 'temporary-456' }).expect(204);
+      await http().post('/api/auth/change-password').set('authorization', token).send({ currentPassword: 'temporary-456', newPassword: 'password123' }).expect(204);
+    });
+  });
+
   describe('attachments', () => {
     const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
 
