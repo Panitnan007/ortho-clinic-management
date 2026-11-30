@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import type { AuthUser } from '@/lib/types'
 import { errorMessage } from '@/lib/api'
@@ -86,6 +86,13 @@ export function LoginPage() {
               เข้าสู่ระบบ
             </Button>
           </form>
+
+          <p className="mt-4 text-center text-sm text-slate-500">
+            คนไข้ที่ได้รับรหัสจากคลินิก?{' '}
+            <Link to="/activate" className="font-medium text-brand-700 hover:underline dark:text-brand-300">
+              เปิดใช้งานบัญชี / ลืมรหัสผ่าน
+            </Link>
+          </p>
 
           <div className="mt-10">
             <p className="mb-2 text-sm font-medium text-slate-500">บัญชีทดสอบ · รหัสผ่าน <code className="font-mono text-slate-700 dark:text-slate-300">password123</code></p>

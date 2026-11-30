@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, CalendarClock, CalendarDays, Clock, LogOut, MapPin, Moon, Phone, Receipt as ReceiptIcon, Stethoscope, Sun, Wallet } from 'lucide-react'
+import { AlertTriangle, CalendarClock, CalendarDays, Clock, KeyRound, LogOut, MapPin, Moon, Phone, Receipt as ReceiptIcon, Stethoscope, Sun, Wallet } from 'lucide-react'
 import { api } from '@/lib/api'
 import { appointmentStatusLabel, dayjs, fmtDate, fmtMoney, fmtTime, paymentMethodLabel, planTypeLabel } from '@/lib/format'
 import type { AppointmentStatus, PaymentMethod, PlanStatus, PlanType } from '@/lib/types'
 import { useAuth } from '@/auth/AuthContext'
 import { Card, CardHeader, EmptyState, Logo, Spinner, Status, Tag, cx } from '@/components/ui'
 import { statusTone } from '../appointments/shared'
+import { ChangePasswordModal } from '@/components/ChangePasswordModal'
 
 interface PortalAppointment {
   id: number
@@ -53,6 +54,7 @@ function useTheme() {
 export function PortalPage() {
   const { user, logout } = useAuth()
   const { dark, toggle } = useTheme()
+  const [changingPw, setChangingPw] = useState(false)
   const { data, isLoading, isError } = useQuery({ queryKey: ['portal'], queryFn: () => api.get<PortalData>('/portal/me').then((r) => r.data) })
 
   const today = dayjs().format('YYYY-MM-DD')
@@ -77,6 +79,9 @@ export function PortalPage() {
             <p className="font-semibold text-slate-900 dark:text-white">OrthoCare</p>
             <p className="truncate text-[0.8rem] text-slate-500">พอร์ทัลคนไข้</p>
           </div>
+          <button onClick={() => setChangingPw(true)} className="rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="เปลี่ยนรหัสผ่าน" title="เปลี่ยนรหัสผ่าน">
+            <KeyRound className="size-5" />
+          </button>
           <button onClick={toggle} className="rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label={dark ? 'โหมดสว่าง' : 'โหมดมืด'}>
             {dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
           </button>
@@ -268,6 +273,7 @@ export function PortalPage() {
           </>
         )}
       </main>
+      <ChangePasswordModal open={changingPw} onClose={() => setChangingPw(false)} />
     </div>
   )
 }

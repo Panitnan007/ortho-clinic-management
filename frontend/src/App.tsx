@@ -4,6 +4,7 @@ import type { Role } from '@/lib/types'
 import { Layout } from '@/components/Layout'
 import { rolesFor } from '@/lib/access'
 import { PortalPage } from '@/pages/portal/PortalPage'
+import { ActivatePage } from '@/pages/ActivatePage'
 import { EmptyState, Spinner } from '@/components/ui'
 import { LoginPage } from '@/pages/LoginPage'
 import { PatientsPage } from '@/pages/patients/PatientsPage'
@@ -35,6 +36,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/activate" element={<ActivatePage />} />
       <Route element={<RequireAuth roles={['PATIENT']} />}>
         <Route path="portal" element={<PortalPage />} />
         <Route path="portal/receipts/:id" element={<ReceiptPage portal />} />

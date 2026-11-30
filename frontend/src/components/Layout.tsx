@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { LogOut, Menu, Moon, Sun, X } from 'lucide-react'
+import { KeyRound, LogOut, Menu, Moon, Sun, X } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { dayjs, roleLabel } from '@/lib/format'
 import type { Role } from '@/lib/types'
 import { PAGES, pageOf, type PagePath } from '@/lib/pages'
 import { Avatar, Logo, cx, usePresence } from './ui'
+import { ChangePasswordModal } from './ChangePasswordModal'
 
 interface NavItem {
   to: PagePath
@@ -68,6 +69,7 @@ export function Layout() {
   const { user, logout, can } = useAuth()
   const { dark, toggle } = useTheme()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [changingPw, setChangingPw] = useState(false)
   const drawer = usePresence(mobileOpen, 180)
   const { pathname } = useLocation()
   const [first = '', last = ''] = (user?.fullName ?? '').replace(/^(ทพ\.|ทพญ\.)\s*/, '').split(' ')
@@ -123,6 +125,9 @@ export function Layout() {
             <p className="truncate text-[0.95rem] font-medium text-slate-900 dark:text-white">{user?.fullName}</p>
             <p className="text-sm text-slate-500">{user && roleLabel[user.role]}</p>
           </div>
+          <button onClick={() => setChangingPw(true)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label="เปลี่ยนรหัสผ่าน" title="เปลี่ยนรหัสผ่าน">
+            <KeyRound className="size-4" />
+          </button>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-1.5">
           <button onClick={toggle} className="flex items-center justify-center gap-1.5 rounded-md border border-slate-200 py-1.5 text-sm text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-800">
@@ -171,6 +176,7 @@ export function Layout() {
           </div>
         </main>
       </div>
+      <ChangePasswordModal open={changingPw} onClose={() => setChangingPw(false)} />
     </div>
   )
 }

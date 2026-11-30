@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Pencil, Phone, ShieldAlert } from 'lucide-react'
+import { ArrowLeft, KeyRound, Pencil, Phone, ShieldAlert } from 'lucide-react'
 import { api } from '@/lib/api'
 import { age, fmtDate, fmtPhone } from '@/lib/format'
 import type { Patient } from '@/lib/types'
 import { useAuth } from '@/auth/AuthContext'
 import { Avatar, Button, Card, CardHeader, EmptyState, Spinner, cx } from '@/components/ui'
 import { PatientFormModal } from './PatientFormModal'
+import { PortalAccountModal } from './PortalAccountModal'
 import { AppointmentsTab, TreatmentTab, usePatientAppointments } from './PatientTabs'
 import { PatientBillingPanel } from '../billing/PatientBillingPanel'
 import { usePatientBilling } from '../billing/shared'
@@ -26,6 +27,7 @@ export function PatientDetailPage() {
   const id = Number(useParams().id)
   const { can } = useAuth()
   const [editing, setEditing] = useState(false)
+  const [portal, setPortal] = useState(false)
   // The tab lives in the URL (?tab=billing) so it survives refresh and can be linked to
   const [params, setParams] = useSearchParams()
   const tab: TabKey = TABS.some((t) => t.key === params.get('tab')) ? (params.get('tab') as TabKey) : 'appointments'
@@ -79,9 +81,14 @@ export function PatientDetailPage() {
           </div>
         </div>
         {can('ADMIN', 'STAFF') && (
-          <Button variant="secondary" className="w-full sm:w-auto" onClick={() => setEditing(true)}>
-            <Pencil className="size-4" /> แก้ไขข้อมูล
-          </Button>
+          <div className="flex w-full gap-2 sm:w-auto">
+            <Button variant="secondary" className="flex-1 sm:flex-none" onClick={() => setPortal(true)}>
+              <KeyRound className="size-4" /> บัญชีพอร์ทัล
+            </Button>
+            <Button variant="secondary" className="flex-1 sm:flex-none" onClick={() => setEditing(true)}>
+              <Pencil className="size-4" /> แก้ไขข้อมูล
+            </Button>
+          </div>
         )}
       </div>
 
@@ -142,6 +149,7 @@ export function PatientDetailPage() {
       </div>
 
       <PatientFormModal open={editing} onClose={() => setEditing(false)} patient={patient} />
+      <PortalAccountModal open={portal} onClose={() => setPortal(false)} patient={patient} />
     </>
   )
 }

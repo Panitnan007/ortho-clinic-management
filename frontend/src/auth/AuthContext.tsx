@@ -6,6 +6,8 @@ interface AuthState {
   user: AuthUser | null
   loading: boolean
   login: (username: string, password: string) => Promise<AuthUser>
+  /** After another route has already set the session cookie (portal activation) */
+  signedIn: (user: AuthUser) => void
   logout: () => void
   /** true when the user has one of the given roles */
   can: (...roles: Role[]) => boolean
@@ -49,9 +51,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setUser(null))
   }, [])
 
+  const signedIn = useCallback((u: AuthUser) => setUser(u), [])
+
   const can = useCallback((...roles: Role[]) => !!user && roles.includes(user.role), [user])
 
-  const value = useMemo(() => ({ user, loading, login, logout, can }), [user, loading, login, logout, can])
+  const value = useMemo(() => ({ user, loading, login, signedIn, logout, can }), [user, loading, login, signedIn, logout, can])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
