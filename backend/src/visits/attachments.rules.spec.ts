@@ -1,6 +1,6 @@
 import { cleanFileName, detectFileType } from './attachments.rules.js';
 
-const bytes = (...b: number[]) => Uint8Array.from([...b, ...new Array(16).fill(0)]);
+const bytes = (...b: number[]) => Uint8Array.from([...b, ...Array.from({ length: 16 }, () => 0)]);
 
 describe('detectFileType', () => {
   it.each([

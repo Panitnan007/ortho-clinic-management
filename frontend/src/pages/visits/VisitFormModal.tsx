@@ -13,7 +13,8 @@ import { SlotFields, slotFrom, slotStart, type Slot } from '../appointments/Slot
 import { COMMON_PROCEDURES } from '../treatments/shared'
 import { PlanFormModal } from '../treatments/PlanFormModal'
 import { CHARGE_PRESETS } from '../billing/ChargeModal'
-import { PendingAttachments, uploadAttachments } from './Attachments'
+import { PendingAttachments } from './Attachments'
+import { uploadAttachments } from './attachmentFiles'
 
 type ChargeRow = { description: string; amount: string }
 const validAmount = (s: string) => /^\d+(\.\d{0,2})?$/.test(s.replace(/,/g, '')) && Number(s.replace(/,/g, '')) > 0

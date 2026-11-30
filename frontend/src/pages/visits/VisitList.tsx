@@ -5,7 +5,7 @@ import type { Visit } from '@/lib/types'
 import { EmptyState, Spinner, Status } from '@/components/ui'
 import { statusTone } from '../appointments/shared'
 import { VisitViewModal } from './VisitViewModal'
-import { attachmentUrl } from './Attachments'
+import { attachmentUrl } from './attachmentFiles'
 
 /** Treatment history as a vertical timeline, newest first. */
 export function VisitList({ visits, loading, showPlan }: { visits: Visit[] | undefined; loading?: boolean; showPlan?: boolean }) {

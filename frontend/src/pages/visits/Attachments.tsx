@@ -2,19 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { FileText, ImagePlus, Loader2, X } from 'lucide-react'
 import { api, errorMessage } from '@/lib/api'
+import { ACCEPT, MAX_FILE_MB, MAX_FILES_PER_UPLOAD, attachmentUrl, uploadAttachments } from './attachmentFiles'
 import type { Visit } from '@/lib/types'
 import { cx } from '@/components/ui'
 import { toast } from '@/components/toast'
 
-/** Same limits as the API (backend/src/visits/attachments.rules.ts) */
-export const MAX_FILE_MB = 10
-export const MAX_FILES_PER_UPLOAD = 6
-const ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf'
-
-type Attachment = Visit['attachments'][number]
-
-/** URL the browser can open directly (the session cookie authorises it) */
-export const attachmentUrl = (id: number) => `${api.defaults.baseURL}/attachments/${id}`
 
 const fmtSize = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
 
@@ -30,13 +22,6 @@ function acceptable(files: File[], room: number): File[] {
     } else ok.push(f)
   }
   return ok
-}
-
-/** Sends files to a saved treatment record. */
-export function uploadAttachments(visitId: number, files: File[]) {
-  const body = new FormData()
-  for (const f of files) body.append('files', f)
-  return api.post<Attachment[]>(`/visits/${visitId}/attachments`, body).then((r) => r.data)
 }
 
 function Thumb({ src, pdf, name, size, onRemove, href, busy }: { src?: string; pdf: boolean; name: string; size: number; onRemove?: () => void; href?: string; busy?: boolean }) {
